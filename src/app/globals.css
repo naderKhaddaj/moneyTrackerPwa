@@ -57,6 +57,19 @@ main {
   .theme-dark .text-gray-600 {
     color: #f3f4f6 !important;
   }
+
+  .theme-dark input,
+  .theme-dark select,
+  .theme-dark textarea {
+    @apply bg-[hsl(var(--card))] text-[hsl(var(--foreground))] placeholder-gray-300;
+    border-color: hsla(var(--muted), 0.8);
+  }
+
+  .theme-dark input:focus,
+  .theme-dark select:focus,
+  .theme-dark textarea:focus {
+    border-color: hsl(var(--primary));
+  }
 }
 
 @layer components {
