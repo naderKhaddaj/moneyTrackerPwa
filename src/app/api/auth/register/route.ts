@@ -35,10 +35,8 @@ export async function POST(request: NextRequest) {
       updatedAt: new Date().toISOString(),
     });
 
-    return respondWithSession(userRef.id, {
-      id: userRef.id,
-      email,
-    });
+    const user = { id: userRef.id, email };
+    return respondWithSession(user, user);
   } catch (error) {
     if (error instanceof ZodError) {
       return NextResponse.json({ message: error.issues?.[0]?.message || "Invalid payload" }, { status: 400 });

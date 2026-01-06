@@ -12,7 +12,7 @@ export function Select({ className, children, error, ...props }: Props) {
     <div>
       <select
         className={clsx(
-          "w-full rounded-2xl border border-black/10 bg-white px-4 py-3 text-sm focus:border-primary focus:outline-none",
+          "w-full rounded-2xl border border-black/10 bg-white px-4 py-3 text-base focus:border-primary focus:outline-none",
           className,
         )}
         {...props}

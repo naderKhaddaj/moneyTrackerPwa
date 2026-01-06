@@ -4,6 +4,7 @@ import {
   calculateAvailableBalance,
   computeMonthlyTransactions,
   computeSavingsTotals,
+  fetchUserTransactions,
 } from "@/lib/finance";
 import { ensureMonthKey, previousMonthKey } from "@/lib/date";
 import { db } from "@/lib/firebase";
@@ -15,7 +16,8 @@ export async function GET(request: NextRequest) {
     const user = await requireSessionUser(request);
     const monthKey = ensureMonthKey(request.nextUrl.searchParams.get("monthKey") || undefined);
 
-    const transactions = await computeMonthlyTransactions(user.id, monthKey);
+    const allTransactions = await fetchUserTransactions(user.id);
+    const transactions = await computeMonthlyTransactions(user.id, monthKey, allTransactions);
 
     const summary = transactions.reduce(
       (acc, txn) => {
@@ -70,13 +72,13 @@ export async function GET(request: NextRequest) {
     });
 
     const prevKey = previousMonthKey(monthKey);
-    const previousTransactions = await computeMonthlyTransactions(user.id, prevKey);
+    const previousTransactions = await computeMonthlyTransactions(user.id, prevKey, allTransactions);
     const previousSpending = previousTransactions.reduce((sum, txn) =>
       txn.type === "expense" ? sum + txn.amount : sum,
     0);
     const currentSpending = summary.expensesFromAvailable + summary.expensesFromSavings;
 
-    const savingsTotals = await computeSavingsTotals(user.id);
+    const savingsTotals = await computeSavingsTotals(user.id, allTransactions);
     const savingsCategories = categories.filter((cat) => cat.type === "savings");
     const savingsByCategory = savingsCategories.map((cat) => ({
       categoryId: cat.id,

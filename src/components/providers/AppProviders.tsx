@@ -11,7 +11,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       <SWRConfig
         value={{
           fetcher: (resource, init) =>
-            fetch(resource, init).then((res) => {
+            fetch(resource, { cache: "no-store", credentials: "same-origin", ...init }).then((res) => {
               if (!res.ok) {
                 throw new Error("Request failed");
               }

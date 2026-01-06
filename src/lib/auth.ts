@@ -2,8 +2,8 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "./firebase";
 import { SessionUser } from "@/types";
+import { db } from "./firebase";
 
 export class UnauthorizedError extends Error {
   constructor(message = "Unauthorized") {
@@ -28,13 +28,19 @@ export function verifyPassword(password: string, hash: string) {
   return bcrypt.compare(password, hash);
 }
 
-function signToken(userId: string) {
-  return jwt.sign({ userId }, JWT_SECRET!, { expiresIn: `${TOKEN_TTL_DAYS}d` });
+type SessionClaims = {
+  userId: string;
+  email: string;
+};
+
+function signToken(user: SessionUser) {
+  const payload: SessionClaims = { userId: user.id, email: user.email };
+  return jwt.sign(payload, JWT_SECRET!, { expiresIn: `${TOKEN_TTL_DAYS}d` });
 }
 
-function decodeToken(token: string): { userId: string } | null {
+function decodeToken(token: string): SessionClaims | null {
   try {
-    return jwt.verify(token, JWT_SECRET!) as { userId: string };
+    return jwt.verify(token, JWT_SECRET!) as SessionClaims;
   } catch (error) {
     return null;
   }
@@ -50,8 +56,8 @@ function cookieOptions() {
   };
 }
 
-export function attachAuthCookie(response: NextResponse, userId: string) {
-  const token = signToken(userId);
+export function attachAuthCookie(response: NextResponse, user: SessionUser) {
+  const token = signToken(user);
   response.cookies.set(SESSION_COOKIE, token, cookieOptions());
 }
 
@@ -75,13 +81,16 @@ export async function getSessionUser(request?: NextRequest): Promise<SessionUser
   const payload = decodeToken(token);
   if (!payload?.userId) return null;
 
-  const snapshot = await db.collection("users").doc(payload.userId).get();
-  if (!snapshot.exists) {
-    return null;
+  if (!payload.email) {
+    const snapshot = await db.collection("users").doc(payload.userId).get();
+    if (!snapshot.exists) {
+      return null;
+    }
+    const data = snapshot.data();
+    return { id: snapshot.id, email: data?.email };
   }
 
-  const data = snapshot.data();
-  return { id: snapshot.id, email: data?.email };
+  return { id: payload.userId, email: payload.email };
 }
 
 export async function requireSessionUser(request?: NextRequest) {
@@ -92,9 +101,9 @@ export async function requireSessionUser(request?: NextRequest) {
   return user;
 }
 
-export function respondWithSession(userId: string, body: unknown, init?: ResponseInit) {
+export function respondWithSession(user: SessionUser, body: unknown, init?: ResponseInit) {
   const response = NextResponse.json(body, init);
-  attachAuthCookie(response, userId);
+  attachAuthCookie(response, user);
   return response;
 }
 

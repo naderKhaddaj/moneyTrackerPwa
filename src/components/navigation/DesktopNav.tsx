@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect } from "react";
 import clsx from "clsx";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
@@ -16,6 +17,20 @@ const tabs = [
 
 export function DesktopNav() {
   const pathname = usePathname();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (typeof router.prefetch !== "function") {
+      return;
+    }
+    tabs.forEach((tab) => {
+      try {
+        router.prefetch(tab.href);
+      } catch {
+        // Ignore prefetch failures.
+      }
+    });
+  }, [router]);
 
   return (
     <nav className="sticky top-0 z-40 hidden w-full border-b border-black/5 bg-[hsl(var(--card))]/90 backdrop-blur-md md:block">

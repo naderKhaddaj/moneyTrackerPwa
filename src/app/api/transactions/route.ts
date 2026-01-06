@@ -31,16 +31,14 @@ export async function GET(request: NextRequest) {
     const monthKey = request.nextUrl.searchParams.get("monthKey");
     const type = request.nextUrl.searchParams.get("type");
 
-    let query = db.collection("transactions").where("userId", "==", user.id);
-    if (monthKey) {
-      query = query.where("monthKey", "==", monthKey);
-    }
-    if (type) {
-      query = query.where("type", "==", type);
-    }
+    const snapshot = await db.collection("transactions").where("userId", "==", user.id).get();
+    const response = snapshot.docs
+      .map(mapTransaction)
+      .filter((txn) => (monthKey ? txn.monthKey === monthKey : true))
+      .filter((txn) => (type ? txn.type === type : true))
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
-    const snapshot = await query.orderBy("date", "desc").get();
-    return NextResponse.json(snapshot.docs.map(mapTransaction));
+    return NextResponse.json(response);
   } catch (error) {
     if (error instanceof UnauthorizedError) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });

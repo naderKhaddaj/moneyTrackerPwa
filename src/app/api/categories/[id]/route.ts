@@ -96,11 +96,9 @@ export async function DELETE(
     let references = 0;
 
     if (data.type === "expense") {
-      const expenseRefs = await txCollection
-        .where("userId", "==", user.id)
-        .where("expenseCategoryId", "==", params.id)
-        .get();
-      references = expenseRefs.size;
+      const expenseRefsSnapshot = await txCollection.where("expenseCategoryId", "==", params.id).get();
+      const expenseRefs = expenseRefsSnapshot.docs.filter((doc) => doc.data().userId === user.id);
+      references = expenseRefs.length;
       if (references && !transferToCategoryId) {
         return NextResponse.json(
           { message: "Category in use. Provide transferToCategoryId to reassign." },
@@ -115,20 +113,17 @@ export async function DELETE(
         }
 
         await Promise.all(
-          expenseRefs.docs.map((doc) => doc.ref.update({ expenseCategoryId: transferToCategoryId }))
+          expenseRefs.map((doc) => doc.ref.update({ expenseCategoryId: transferToCategoryId }))
         );
       }
     } else {
-      const savingsRefs = await txCollection
-        .where("userId", "==", user.id)
-        .where("savingsCategoryId", "==", params.id)
-        .get();
-      const paymentRefs = await txCollection
-        .where("userId", "==", user.id)
-        .where("paymentSource", "==", `savings:${params.id}`)
-        .get();
+      const savingsRefsSnapshot = await txCollection.where("savingsCategoryId", "==", params.id).get();
+      const paymentRefsSnapshot = await txCollection.where("paymentSource", "==", `savings:${params.id}`).get();
 
-      references = savingsRefs.size + paymentRefs.size;
+      const savingsRefs = savingsRefsSnapshot.docs.filter((doc) => doc.data().userId === user.id);
+      const paymentRefs = paymentRefsSnapshot.docs.filter((doc) => doc.data().userId === user.id);
+
+      references = savingsRefs.length + paymentRefs.length;
       if (references && !transferToCategoryId) {
         return NextResponse.json(
           { message: "Category in use. Provide transferToCategoryId to reassign." },
@@ -143,10 +138,10 @@ export async function DELETE(
         }
 
         await Promise.all(
-          savingsRefs.docs.map((doc) => doc.ref.update({ savingsCategoryId: transferToCategoryId }))
+          savingsRefs.map((doc) => doc.ref.update({ savingsCategoryId: transferToCategoryId }))
         );
         await Promise.all(
-          paymentRefs.docs.map((doc) => doc.ref.update({ paymentSource: `savings:${transferToCategoryId}` }))
+          paymentRefs.map((doc) => doc.ref.update({ paymentSource: `savings:${transferToCategoryId}` }))
         );
       }
     }

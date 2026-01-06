@@ -10,25 +10,31 @@ export async function GET(request: NextRequest) {
   try {
     const user = await requireSessionUser(request);
     const type = request.nextUrl.searchParams.get("type");
-    let query = db.collection("categories").where("userId", "==", user.id);
-    if (type) {
-      query = query.where("type", "==", type);
-    }
-
-    const snapshot = await query.orderBy("createdAt", "asc").get();
-    return NextResponse.json(
-      snapshot.docs.map((doc) => {
+    const snapshot = await db.collection("categories").where("userId", "==", user.id).get();
+    const categories = snapshot.docs
+      .map((doc) => {
         const data = doc.data();
         return {
-          _id: doc.id,
-          name: data.name,
-          type: data.type,
-          description: data.description,
-          goalAmount: data.goalAmount ?? null,
-          isSystem: data.isSystem ?? false,
+          sortValue: typeof data.createdAt === "string" ? Date.parse(data.createdAt) : 0,
+          payload: {
+            _id: doc.id,
+            name: data.name,
+            type: data.type,
+            description: data.description,
+            goalAmount: data.goalAmount ?? null,
+            isSystem: data.isSystem ?? false,
+          },
         };
       })
-    );
+      .filter((entry) => (type ? entry.payload.type === type : true))
+      .sort((a, b) => a.sortValue - b.sortValue)
+      .map((entry) => entry.payload);
+
+    return NextResponse.json(categories, {
+      headers: {
+        "Cache-Control": "no-store, max-age=0",
+      },
+    });
   } catch (error) {
     if (error instanceof UnauthorizedError) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });

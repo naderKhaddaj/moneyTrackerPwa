@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireSessionUser, UnauthorizedError } from "@/lib/auth";
 import { salarySettingSchema } from "@/lib/validators";
 import { db } from "@/lib/firebase";
+import { fetchUserTransactions } from "@/lib/finance";
 import { ZodError } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -13,27 +14,30 @@ export async function GET(request: NextRequest) {
     const salaryAmount = settingsDoc.data()?.salaryAmount ?? 0;
     const currency = settingsDoc.data()?.currency ?? "USD";
 
-    const salaryPayments = await db
-      .collection("transactions")
-      .where("userId", "==", user.id)
-      .where("type", "==", "salary_payment")
-      .orderBy("date", "desc")
-      .limit(12)
-      .get();
+    const transactions = await fetchUserTransactions(user.id);
+    const history = transactions
+      .filter((txn) => txn.type === "salary_payment")
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      .slice(0, 12)
+      .map((txn) => ({
+        _id: txn.id,
+        amount: txn.amount,
+        monthKey: txn.monthKey,
+        date: txn.date,
+      }));
 
-    return NextResponse.json({
-      salaryAmount,
-      currency,
-      history: salaryPayments.docs.map((doc) => {
-        const data = doc.data();
-        return {
-          _id: doc.id,
-          amount: data.amount,
-          monthKey: data.monthKey,
-          date: data.date,
-        };
-      }),
-    });
+    return NextResponse.json(
+      {
+        salaryAmount,
+        currency,
+        history,
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store, max-age=0",
+        },
+      }
+    );
   } catch (error) {
     if (error instanceof UnauthorizedError) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });

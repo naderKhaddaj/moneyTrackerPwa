@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireSessionUser, UnauthorizedError } from "@/lib/auth";
 import { db } from "@/lib/firebase";
-import { computeSavingsTotals } from "@/lib/finance";
+import { computeSavingsTotals, fetchUserTransactions } from "@/lib/finance";
 
 const LOOKBACK_MONTHS = 3;
 
@@ -11,35 +11,32 @@ export async function GET(request: NextRequest) {
   try {
     const user = await requireSessionUser(request);
 
-    const categoriesSnapshot = await db
-      .collection("categories")
-      .where("userId", "==", user.id)
-      .where("type", "==", "savings")
-      .orderBy("createdAt", "asc")
-      .get();
+    const categoriesSnapshot = await db.collection("categories").where("userId", "==", user.id).get();
+    const savingsCategories = categoriesSnapshot.docs
+      .filter((doc) => doc.data().type === "savings")
+      .sort((a, b) => {
+        const aDate = typeof a.data().createdAt === "string" ? Date.parse(a.data().createdAt) : 0;
+        const bDate = typeof b.data().createdAt === "string" ? Date.parse(b.data().createdAt) : 0;
+        return aDate - bDate;
+      });
 
-    const totals = await computeSavingsTotals(user.id);
-
-    const depositsSnapshot = await db
-      .collection("transactions")
-      .where("userId", "==", user.id)
-      .where("type", "==", "savings_deposit")
-      .get();
+    const transactions = await fetchUserTransactions(user.id);
+    const totals = await computeSavingsTotals(user.id, transactions);
 
     const contributionsByCategory: Record<string, Map<string, number>> = {};
-    depositsSnapshot.docs.forEach((doc) => {
-      const data = doc.data();
-      const categoryId = data.savingsCategoryId;
-      if (!categoryId) return;
-      if (!contributionsByCategory[categoryId]) {
-        contributionsByCategory[categoryId] = new Map();
-      }
-      const monthTotals = contributionsByCategory[categoryId];
-      const current = monthTotals.get(data.monthKey) || 0;
-      monthTotals.set(data.monthKey, current + data.amount);
-    });
+    transactions
+      .filter((txn) => txn.type === "savings_deposit" && txn.savingsCategoryId)
+      .forEach((txn) => {
+        const categoryId = txn.savingsCategoryId!;
+        if (!contributionsByCategory[categoryId]) {
+          contributionsByCategory[categoryId] = new Map();
+        }
+        const monthTotals = contributionsByCategory[categoryId];
+        const current = monthTotals.get(txn.monthKey) || 0;
+        monthTotals.set(txn.monthKey, current + txn.amount);
+      });
 
-    const goals = categoriesSnapshot.docs.map((doc) => {
+    const goals = savingsCategories.map((doc) => {
       const data = doc.data();
       const categoryId = doc.id;
       const currentAmount = totals[categoryId] || 0;

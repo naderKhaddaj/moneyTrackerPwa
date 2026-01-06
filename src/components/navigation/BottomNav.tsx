@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect } from "react";
 import clsx from "clsx";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import {
@@ -22,6 +23,20 @@ const tabs = [
 
 export function BottomNav() {
   const pathname = usePathname();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (typeof router.prefetch !== "function") {
+      return;
+    }
+    tabs.forEach((tab) => {
+      try {
+        router.prefetch(tab.href);
+      } catch {
+        // Prefetch failures are non-blocking; ignore silently.
+      }
+    });
+  }, [router]);
 
   return (
     <nav className="fixed bottom-4 left-1/2 z-40 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 rounded-3xl border border-black/5 bg-[hsl(var(--card))] px-2 py-2 shadow-[0_20px_60px_rgba(0,0,0,0.2)] sm:static sm:my-6 sm:px-4">

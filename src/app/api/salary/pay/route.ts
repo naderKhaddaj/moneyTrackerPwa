@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireSessionUser, UnauthorizedError } from "@/lib/auth";
 import { salaryPaySchema } from "@/lib/validators";
-import { computeMonthlyAvailable, ensureRolloverCategory } from "@/lib/finance";
+import { computeMonthlyAvailable, ensureRolloverCategory, fetchUserTransactions } from "@/lib/finance";
 import { finalDayFromMonthKey, getMonthKey, previousMonthKey } from "@/lib/date";
 import { db } from "@/lib/firebase";
 import { ZodError } from "zod";
@@ -28,15 +28,12 @@ export async function POST(request: NextRequest) {
 
     const salaryAmount = payload.salaryAmountUsed ?? settings.salaryAmount;
 
-    const existing = await db
-      .collection("transactions")
-      .where("userId", "==", user.id)
-      .where("monthKey", "==", requestedMonthKey)
-      .where("type", "==", "salary_payment")
-      .limit(1)
-      .get();
+    const userTransactions = await fetchUserTransactions(user.id);
+    const existingSalary = userTransactions.find(
+      (txn) => txn.monthKey === requestedMonthKey && txn.type === "salary_payment"
+    );
 
-    if (!existing.empty) {
+    if (existingSalary) {
       return NextResponse.json({ message: "Salary already recorded for this month" }, { status: 400 });
     }
 
@@ -47,18 +44,14 @@ export async function POST(request: NextRequest) {
     }
 
     const prevMonthKey = previousMonthKey(requestedMonthKey);
-    const previousAvailable = await computeMonthlyAvailable(user.id, prevMonthKey);
+    const previousAvailable = await computeMonthlyAvailable(user.id, prevMonthKey, userTransactions);
 
     if (previousAvailable > 0) {
-      const alreadyRolled = await db
-        .collection("transactions")
-        .where("userId", "==", user.id)
-        .where("type", "==", "savings_deposit")
-        .where("rolloverFromMonthKey", "==", prevMonthKey)
-        .limit(1)
-        .get();
+      const alreadyRolled = userTransactions.some(
+        (txn) => txn.type === "savings_deposit" && txn.rolloverFromMonthKey === prevMonthKey
+      );
 
-      if (alreadyRolled.empty) {
+      if (!alreadyRolled) {
         const rolloverCategoryId = await ensureRolloverCategory(user.id);
         await db.collection("transactions").add({
           userId: user.id,

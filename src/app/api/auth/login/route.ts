@@ -27,10 +27,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: "Invalid credentials" }, { status: 401 });
     }
 
-    return respondWithSession(doc.id, {
-      id: doc.id,
-      email: data.email,
-    });
+    const user = { id: doc.id, email: data.email };
+    return respondWithSession(user, user);
   } catch (error) {
     if (error instanceof ZodError) {
       return NextResponse.json({ message: error.issues?.[0]?.message || "Invalid payload" }, { status: 400 });
