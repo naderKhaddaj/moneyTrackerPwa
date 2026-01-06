@@ -1,6 +1,6 @@
 import useSWR from "swr";
 
-type SalaryResponse = {
+export type SalaryResponse = {
   salaryAmount: number;
   currency: string;
   history: Array<{ _id: string; amount: number; monthKey: string; date: string }>;
@@ -12,10 +12,13 @@ const fetchSalarySettings = async (url: string): Promise<SalaryResponse | null> 
   return response.json();
 };
 
-export function useSalarySettings() {
+export function useSalarySettings(initialData?: SalaryResponse | null) {
   const { data, error, isLoading, mutate } = useSWR<SalaryResponse | null>(
     "/api/salary/settings",
-    fetchSalarySettings
+    fetchSalarySettings,
+    {
+      fallbackData: initialData ?? undefined,
+    }
   );
 
   return {

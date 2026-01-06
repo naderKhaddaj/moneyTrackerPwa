@@ -5,14 +5,18 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
-import { useSalarySettings } from "@/hooks/useSalarySettings";
+import { useSalarySettings, SalaryResponse } from "@/hooks/useSalarySettings";
 import { useCategories } from "@/hooks/useCategories";
 import { useMonth } from "@/hooks/useMonth";
 import { useMonthSummary } from "@/hooks/useMonthSummary";
 import { formatCurrency } from "@/utils/currency";
 
-export function SalaryClient() {
-  const { settings, refresh } = useSalarySettings();
+type Props = {
+  initialSettings?: SalaryResponse | null;
+};
+
+export function SalaryClient({ initialSettings }: Props) {
+  const { settings, refresh } = useSalarySettings(initialSettings);
   const [salaryAmount, setSalaryAmount] = useState(settings?.salaryAmount || 0);
   const [currency, setCurrency] = useState(settings?.currency || "USD");
   const [saving, setSaving] = useState(false);
