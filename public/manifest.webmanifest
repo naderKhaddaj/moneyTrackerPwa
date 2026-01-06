@@ -1,0 +1,21 @@
+{
+  "name": "Money Tracker PWA",
+  "short_name": "MoneyTracker",
+  "description": "Track salary, savings, expenses, and rollovers from your phone.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f766e",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ]
+}
