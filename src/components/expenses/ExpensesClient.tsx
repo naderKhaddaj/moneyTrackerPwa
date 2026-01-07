@@ -12,6 +12,7 @@ import { useTransactions } from "@/hooks/useTransactions";
 import { useCategories } from "@/hooks/useCategories";
 import { useSalarySettings } from "@/hooks/useSalarySettings";
 import { formatCurrency } from "@/utils/currency";
+import { Transaction } from "@/types";
 
 export function ExpensesClient() {
   const month = useMonth();
@@ -37,6 +38,17 @@ export function ExpensesClient() {
   const [spendDate, setSpendDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [spendMessage, setSpendMessage] = useState<string | null>(null);
   const [savingSpend, setSavingSpend] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingForm, setEditingForm] = useState({
+    amount: 0,
+    expenseCategoryId: "",
+    paymentSource: "available" as "available" | "savings",
+    savingsCategoryId: "",
+    date: format(new Date(), "yyyy-MM-dd"),
+    note: "",
+  });
+  const [editingSaving, setEditingSaving] = useState(false);
+  const [transactionMessages, setTransactionMessages] = useState<Record<string, string | null>>({});
 
   const totals = useMemo(() => {
     return transactions.reduce(
@@ -144,6 +156,73 @@ export function ExpensesClient() {
       setSpendMessage(error instanceof Error ? error.message : "Unable to record spend");
     } finally {
       setSavingSpend(false);
+    }
+  }
+
+  function startEditing(transaction: Transaction) {
+    setEditingId(transaction._id);
+    setEditingForm({
+      amount: transaction.amount,
+      expenseCategoryId: transaction.expenseCategoryId || expenseCategories[0]?._id || "",
+      paymentSource: transaction.paymentSource?.startsWith("savings") ? "savings" : "available",
+      savingsCategoryId: transaction.savingsCategoryId || savingsCategories[0]?._id || "",
+      date: format(new Date(transaction.date), "yyyy-MM-dd"),
+      note: transaction.note || "",
+    });
+    setTransactionMessages((prev) => ({ ...prev, [transaction._id]: null }));
+  }
+
+  function cancelEditing() {
+    setEditingId(null);
+    setEditingSaving(false);
+  }
+
+  async function handleExpenseUpdate(transactionId: string) {
+    if (!editingForm.expenseCategoryId) {
+      setTransactionMessages((prev) => ({ ...prev, [transactionId]: "Choose a category" }));
+      return;
+    }
+    if (editingForm.paymentSource === "savings" && !editingForm.savingsCategoryId) {
+      setTransactionMessages((prev) => ({ ...prev, [transactionId]: "Choose a savings category" }));
+      return;
+    }
+
+    setEditingSaving(true);
+    setTransactionMessages((prev) => ({ ...prev, [transactionId]: null }));
+    try {
+      const payload: Record<string, unknown> = {
+        amount: editingForm.amount,
+        expenseCategoryId: editingForm.expenseCategoryId,
+        date: editingForm.date,
+        note: editingForm.note,
+        paymentSource:
+          editingForm.paymentSource === "savings"
+            ? `savings:${editingForm.savingsCategoryId}`
+            : "available",
+      };
+      if (editingForm.paymentSource === "savings") {
+        payload.savingsCategoryId = editingForm.savingsCategoryId;
+      }
+
+      const response = await fetch(`/api/transactions/${transactionId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.message || "Unable to update expense");
+      }
+      setTransactionMessages((prev) => ({ ...prev, [transactionId]: "Saved" }));
+      setEditingId(null);
+      refresh();
+    } catch (error) {
+      setTransactionMessages((prev) => ({
+        ...prev,
+        [transactionId]: error instanceof Error ? error.message : "Unable to update expense",
+      }));
+    } finally {
+      setEditingSaving(false);
     }
   }
 
@@ -302,25 +381,141 @@ export function ExpensesClient() {
         </div>
         <div className="mt-4 space-y-3">
           {transactions.length === 0 && <p className="text-sm text-gray-500">No expenses recorded.</p>}
-          {transactions.map((txn) => (
-            <div key={txn._id} className="rounded-2xl border border-black/5 p-3 text-sm">
-              <div className="flex justify-between">
-                <div>
-                  <p className="font-semibold">
-                    {expenseCategories.find((cat) => cat._id === txn.expenseCategoryId)?.name || "Expense"}
-                  </p>
-                  {txn.note && <p className="text-gray-500">{txn.note}</p>}
+          {transactions.map((txn) => {
+            const isEditing = editingId === txn._id;
+            return (
+              <div key={txn._id} className="rounded-2xl border border-black/5 p-3 text-sm">
+                <div className="flex justify-between">
+                  <div>
+                    <p className="font-semibold">
+                      {expenseCategories.find((cat) => cat._id === txn.expenseCategoryId)?.name || "Expense"}
+                    </p>
+                    {txn.note && <p className="text-gray-500">{txn.note}</p>}
+                  </div>
+                  <div className="text-right">
+                    <p className="font-semibold">{formatCurrency(txn.amount, currency)}</p>
+                    <p className="text-xs text-gray-500">{format(new Date(txn.date), "MMM d")}</p>
+                  </div>
                 </div>
-                <div className="text-right">
-                  <p className="font-semibold">{formatCurrency(txn.amount, currency)}</p>
-                  <p className="text-xs text-gray-500">{format(new Date(txn.date), "MMM d")}</p>
-                </div>
+                <p className="mt-2 text-xs text-gray-500">
+                  Paid from {txn.paymentSource?.startsWith("savings") ? "savings" : "available"}
+                </p>
+                {isEditing ? (
+                  <div className="mt-3 space-y-2 rounded-2xl bg-muted/40 p-3">
+                    <Input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={editingForm.amount}
+                      onChange={(e) =>
+                        setEditingForm((prev) => ({ ...prev, amount: Number(e.target.value) }))
+                      }
+                    />
+                    <Select
+                      value={editingForm.expenseCategoryId}
+                      onChange={(e) =>
+                        setEditingForm((prev) => ({ ...prev, expenseCategoryId: e.target.value }))
+                      }
+                      required
+                    >
+                      <option value="">Select category</option>
+                      {expenseCategories.map((category) => (
+                        <option key={category._id} value={category._id}>
+                          {category.name}
+                        </option>
+                      ))}
+                    </Select>
+                    <div className="flex gap-3 text-xs">
+                      <button
+                        type="button"
+                        className={`flex-1 rounded-2xl border px-3 py-2 ${
+                          editingForm.paymentSource === "available"
+                            ? "border-primary text-primary"
+                            : "border-black/10"
+                        }`}
+                        onClick={() =>
+                          setEditingForm((prev) => ({ ...prev, paymentSource: "available" }))
+                        }
+                      >
+                        Available balance
+                      </button>
+                      <button
+                        type="button"
+                        className={`flex-1 rounded-2xl border px-3 py-2 ${
+                          editingForm.paymentSource === "savings"
+                            ? "border-primary text-primary"
+                            : "border-black/10"
+                        }`}
+                        onClick={() =>
+                          setEditingForm((prev) => ({
+                            ...prev,
+                            paymentSource: "savings",
+                            savingsCategoryId:
+                              prev.savingsCategoryId || savingsCategories[0]?._id || "",
+                          }))
+                        }
+                      >
+                        Savings
+                      </button>
+                    </div>
+                    {editingForm.paymentSource === "savings" && (
+                      <Select
+                        value={editingForm.savingsCategoryId}
+                        onChange={(e) =>
+                          setEditingForm((prev) => ({ ...prev, savingsCategoryId: e.target.value }))
+                        }
+                        required
+                      >
+                        <option value="">Select savings category</option>
+                        {savingsCategories.map((category) => (
+                          <option key={category._id} value={category._id}>
+                            {category.name}
+                          </option>
+                        ))}
+                      </Select>
+                    )}
+                    <Input
+                      type="date"
+                      value={editingForm.date}
+                      onChange={(e) => setEditingForm((prev) => ({ ...prev, date: e.target.value }))}
+                    />
+                    <Textarea
+                      rows={2}
+                      placeholder="Optional note"
+                      value={editingForm.note}
+                      onChange={(e) => setEditingForm((prev) => ({ ...prev, note: e.target.value }))}
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={editingSaving}
+                        onClick={() => handleExpenseUpdate(txn._id)}
+                      >
+                        {editingSaving ? "Saving..." : "Save changes"}
+                      </Button>
+                      <Button type="button" variant="ghost" onClick={cancelEditing}>
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-3 text-right">
+                    <button
+                      type="button"
+                      className="text-xs font-semibold text-primary hover:underline"
+                      onClick={() => startEditing(txn)}
+                    >
+                      Edit
+                    </button>
+                  </div>
+                )}
+                {transactionMessages[txn._id] && (
+                  <p className="mt-2 text-xs text-gray-500">{transactionMessages[txn._id]}</p>
+                )}
               </div>
-              <p className="mt-2 text-xs text-gray-500">
-                Paid from {txn.paymentSource?.startsWith("savings") ? "savings" : "available"}
-              </p>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
     </div>

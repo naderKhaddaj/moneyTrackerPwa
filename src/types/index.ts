@@ -11,6 +11,7 @@ export type Category = {
   name: string;
   description?: string;
   goalAmount?: number | null;
+  autoTransferAmount?: number | null;
   isSystem?: boolean;
 };
 
@@ -34,6 +35,7 @@ export type Transaction = {
   depositSource?: "available";
   rolloverFromMonthKey?: string | null;
   salarySettingAmount?: number;
+  salaryPaymentId?: string;
 };
 
 export type SalarySettings = {

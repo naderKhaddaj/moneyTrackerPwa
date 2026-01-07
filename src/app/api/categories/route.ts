@@ -22,6 +22,7 @@ export async function GET(request: NextRequest) {
             type: data.type,
             description: data.description,
             goalAmount: data.goalAmount ?? null,
+            autoTransferAmount: data.autoTransferAmount ?? null,
             isSystem: data.isSystem ?? false,
           },
         };
@@ -56,6 +57,8 @@ export async function POST(request: NextRequest) {
       name: payload.name,
       description: payload.description,
       goalAmount: payload.type === "savings" ? payload.goalAmount ?? null : null,
+      autoTransferAmount:
+        payload.type === "savings" ? payload.autoTransferAmount ?? null : null,
       isSystem: false,
       createdAt: new Date().toISOString(),
     });
@@ -65,6 +68,7 @@ export async function POST(request: NextRequest) {
       name: payload.name,
       type: payload.type,
       goalAmount: payload.type === "savings" ? payload.goalAmount ?? null : null,
+      autoTransferAmount: payload.type === "savings" ? payload.autoTransferAmount ?? null : null,
       description: payload.description,
     });
   } catch (error) {

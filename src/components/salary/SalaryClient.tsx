@@ -4,15 +4,23 @@ import { useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
-import { Select } from "@/components/ui/Select";
 import { useSalarySettings, SalaryResponse } from "@/hooks/useSalarySettings";
 import { useCategories } from "@/hooks/useCategories";
 import { useMonth } from "@/hooks/useMonth";
 import { useMonthSummary } from "@/hooks/useMonthSummary";
+import { useSavingsGoals } from "@/hooks/useSavingsGoals";
 import { formatCurrency } from "@/utils/currency";
+import { Category, SavingsGoalSummary } from "@/types";
 
 type Props = {
   initialSettings?: SalaryResponse | null;
+};
+
+type SalaryPlanOption = {
+  category: Category;
+  goal?: SavingsGoalSummary;
+  plannedAmount: number;
+  remainingAmount: number;
 };
 
 export function SalaryClient({ initialSettings }: Props) {
@@ -25,9 +33,11 @@ export function SalaryClient({ initialSettings }: Props) {
   const month = useMonth();
   const { summary, refresh: refreshSummary } = useMonthSummary(month.monthKey);
   const { categories: savingCategories } = useCategories("savings");
-  const [splits, setSplits] = useState<Array<{ id: string; savingsCategoryId: string; amount: number; note?: string }>>([]);
+  const { goals, refresh: refreshGoals } = useSavingsGoals();
+  const [planSelections, setPlanSelections] = useState<Record<string, boolean>>({});
   const [submitting, setSubmitting] = useState(false);
   const [payMessage, setPayMessage] = useState<string | null>(null);
+  const [removingSalary, setRemovingSalary] = useState(false);
 
   useEffect(() => {
     if (settings) {
@@ -36,25 +46,59 @@ export function SalaryClient({ initialSettings }: Props) {
     }
   }, [settings]);
 
-  function createSplitId() {
-    return Math.random().toString(36).slice(2);
-  }
+  const goalMap = useMemo(() => {
+    const map = new Map<string, SavingsGoalSummary>();
+    goals.forEach((goal) => {
+      map.set(goal.categoryId, goal);
+    });
+    return map;
+  }, [goals]);
 
-  function addSplit() {
-    if (!savingCategories.length) return;
-    setSplits((prev) => [
-      ...prev,
-      { id: createSplitId(), savingsCategoryId: savingCategories[0]._id, amount: 0 },
-    ]);
-  }
+  const automaticPlans = useMemo(() => {
+    return savingCategories
+      .map((category) => {
+        const autoAmount = category.autoTransferAmount ?? 0;
+        if (!autoAmount || autoAmount <= 0) {
+          return null;
+        }
+        const goal = goalMap.get(category._id);
+        const hasGoal = goal?.goalAmount && goal.goalAmount > 0;
+        const remaining = hasGoal ? Math.max(goal?.remainingAmount ?? 0, 0) : Number.POSITIVE_INFINITY;
+        if (hasGoal && remaining <= 0) {
+          return null;
+        }
+        const plannedAmount = hasGoal ? Math.min(autoAmount, remaining) : autoAmount;
+        if (!plannedAmount || plannedAmount <= 0) {
+          return null;
+        }
+        return {
+          category,
+          goal,
+          plannedAmount,
+          remainingAmount: remaining,
+        } as SalaryPlanOption;
+      })
+      .filter(Boolean) as SalaryPlanOption[];
+  }, [savingCategories, goalMap]);
 
-  function updateSplit(id: string, updates: Partial<{ savingsCategoryId: string; amount: number; note?: string }>) {
-    setSplits((prev) => prev.map((split) => (split.id === id ? { ...split, ...updates } : split)));
-  }
+  useEffect(() => {
+    setPlanSelections((prev) => {
+      const next: Record<string, boolean> = {};
+      automaticPlans.forEach((plan) => {
+        next[plan.category._id] = prev[plan.category._id] ?? true;
+      });
+      return next;
+    });
+  }, [automaticPlans]);
 
-  function removeSplit(id: string) {
-    setSplits((prev) => prev.filter((split) => split.id !== id));
-  }
+  const selectedPlanTotal = useMemo(
+    () =>
+      automaticPlans.reduce(
+        (sum, plan) => ((planSelections[plan.category._id] ?? true) ? sum + plan.plannedAmount : sum),
+        0
+      ),
+    [automaticPlans, planSelections]
+  );
 
   async function handleSettingsSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -84,12 +128,12 @@ export function SalaryClient({ initialSettings }: Props) {
     setSubmitting(true);
     setPayMessage(null);
 
-    const totalSplit = splits.reduce((sum, split) => sum + (split.amount || 0), 0);
-    if (totalSplit > salaryAmount) {
+    if (selectedPlanTotal > salaryAmount) {
       setPayMessage("Savings plan exceeds salary amount");
       setSubmitting(false);
       return;
     }
+    const activePlans = automaticPlans.filter((plan) => planSelections[plan.category._id] ?? true);
     try {
       const response = await fetch("/api/salary/pay", {
         method: "POST",
@@ -97,10 +141,9 @@ export function SalaryClient({ initialSettings }: Props) {
         body: JSON.stringify({
           monthKey: month.monthKey,
           salaryAmountUsed: salaryAmount,
-          savingSplits: splits.map(({ savingsCategoryId, amount, note }) => ({
-            savingsCategoryId,
-            amount,
-            note,
+          savingSplits: activePlans.map((plan) => ({
+            savingsCategoryId: plan.category._id,
+            amount: plan.plannedAmount,
           })),
         }),
       });
@@ -109,8 +152,9 @@ export function SalaryClient({ initialSettings }: Props) {
         throw new Error(data.message || "Unable to mark salary as paid");
       }
       setPayMessage("Salary recorded");
-      setSplits([]);
       refreshSummary();
+      refreshGoals();
+      refresh();
     } catch (error) {
       setPayMessage(error instanceof Error ? error.message : "Unable to submit");
     } finally {
@@ -118,11 +162,29 @@ export function SalaryClient({ initialSettings }: Props) {
     }
   }
 
+  async function handleUndoSalary() {
+    setRemovingSalary(true);
+    setPayMessage(null);
+    try {
+      const response = await fetch(`/api/salary/pay?monthKey=${month.monthKey}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.message || "Unable to remove salary");
+      }
+      setPayMessage("Salary entry removed");
+      refreshSummary();
+      refreshGoals();
+      refresh();
+    } catch (error) {
+      setPayMessage(error instanceof Error ? error.message : "Unable to remove salary");
+    } finally {
+      setRemovingSalary(false);
+    }
+  }
+
   const salaryAlreadyPaid = (summary?.salaryPaid || 0) > 0;
-  const totalSplitPreview = useMemo(
-    () => splits.reduce((sum, split) => sum + (split.amount || 0), 0),
-    [splits]
-  );
 
   return (
     <div>
@@ -171,7 +233,17 @@ export function SalaryClient({ initialSettings }: Props) {
           </div>
         </div>
         {salaryAlreadyPaid ? (
-          <p className="text-sm text-green-600">Salary already recorded for this month.</p>
+          <div className="space-y-2">
+            <p className="text-sm text-green-600">Salary already recorded for this month.</p>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={handleUndoSalary}
+              disabled={removingSalary || submitting}
+            >
+              {removingSalary ? "Removing..." : "Remove salary record"}
+            </Button>
+          </div>
         ) : (
           <p className="text-sm text-gray-500">Remaining balance moves to savings automatically.</p>
         )}
@@ -181,57 +253,61 @@ export function SalaryClient({ initialSettings }: Props) {
               <span>Planned amount</span>
               <span>{formatCurrency(salaryAmount || 0, currency)}</span>
             </div>
-            {splits.length > 0 && (
+            {automaticPlans.length > 0 && (
               <div className="mt-1 flex justify-between text-xs text-gray-600">
-                <span>Savings plan</span>
-                <span>{formatCurrency(totalSplitPreview, currency)}</span>
+                <span>Selected savings</span>
+                <span>{formatCurrency(selectedPlanTotal, currency)}</span>
               </div>
             )}
           </div>
           <div className="space-y-3">
-            <p className="text-sm font-semibold">Savings plan</p>
-            {splits.map((split) => (
-              <div key={split.id} className="rounded-2xl border border-black/5 p-3">
-                <div className="flex gap-2">
-                  <Select
-                    value={split.savingsCategoryId}
-                    onChange={(e) => updateSplit(split.id, { savingsCategoryId: e.target.value })}
-                    required
-                  >
-                    {savingCategories.map((category) => (
-                      <option key={category._id} value={category._id}>
-                        {category.name}
-                      </option>
-                    ))}
-                  </Select>
-                  <Input
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    value={split.amount}
-                    onChange={(e) => updateSplit(split.id, { amount: Number(e.target.value) })}
-                    placeholder="Amount"
-                  />
-                </div>
-                <Input
-                  className="mt-2"
-                  placeholder="Note"
-                  value={split.note || ""}
-                  onChange={(e) => updateSplit(split.id, { note: e.target.value })}
-                />
-                <button type="button" className="mt-2 text-sm text-danger" onClick={() => removeSplit(split.id)}>
-                  Remove
-                </button>
-              </div>
-            ))}
-            {savingCategories.length === 0 && (
+            <p className="text-sm font-semibold">Automatic savings</p>
+            {automaticPlans.length === 0 ? (
               <p className="text-sm text-gray-500">
-                Create a savings category first in Settings or the Savings tab.
+                Set monthly transfer amounts on your savings categories to plan automatic
+                deductions.
               </p>
+            ) : (
+              <div className="space-y-2">
+                {automaticPlans.map((plan) => {
+                  const goalInfo = plan.goal?.goalAmount && plan.goal.goalAmount > 0;
+                  const adjustedAmount =
+                    plan.goal && goalInfo && plan.plannedAmount !== (plan.category.autoTransferAmount ?? 0);
+                  return (
+                    <label
+                      key={plan.category._id}
+                      className="flex items-start gap-3 rounded-2xl border border-black/5 p-3"
+                    >
+                      <input
+                        type="checkbox"
+                        className="mt-1"
+                        checked={planSelections[plan.category._id] ?? true}
+                        onChange={(e) =>
+                          setPlanSelections((prev) => ({
+                            ...prev,
+                            [plan.category._id]: e.target.checked,
+                          }))
+                        }
+                      />
+                      <div className="flex-1 text-sm">
+                        <p className="font-semibold">{plan.category.name}</p>
+                        <p className="text-xs text-gray-500">
+                          Transfer {formatCurrency(plan.plannedAmount, currency)}
+                          {goalInfo && plan.goal
+                            ? ` • ${formatCurrency(plan.goal.remainingAmount, currency)} remaining`
+                            : ""}
+                        </p>
+                        {adjustedAmount && (
+                          <p className="text-xs text-gray-500">
+                            Adjusted to finish the goal this month.
+                          </p>
+                        )}
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
             )}
-            <Button type="button" variant="secondary" onClick={addSplit} disabled={!savingCategories.length}>
-              Add split
-            </Button>
           </div>
           {payMessage && <p className="text-sm text-gray-500">{payMessage}</p>}
           <Button type="submit" disabled={salaryAlreadyPaid || submitting}>

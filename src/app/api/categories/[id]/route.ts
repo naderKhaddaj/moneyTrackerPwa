@@ -35,6 +35,12 @@ export async function PATCH(
       } else if (payload.goalAmount !== undefined) {
         updates.goalAmount = payload.goalAmount;
       }
+
+      if (payload.autoTransferAmount === null) {
+        updates.autoTransferAmount = null;
+      } else if (payload.autoTransferAmount !== undefined) {
+        updates.autoTransferAmount = payload.autoTransferAmount;
+      }
     }
 
     if (Object.keys(updates).length === 0) {
@@ -43,6 +49,7 @@ export async function PATCH(
         name: data.name,
         description: data.description,
         goalAmount: data.goalAmount ?? null,
+        autoTransferAmount: data.autoTransferAmount ?? null,
         type: data.type,
       });
     }
@@ -56,6 +63,7 @@ export async function PATCH(
       name: nextData.name,
       description: nextData.description,
       goalAmount: nextData.goalAmount ?? null,
+      autoTransferAmount: nextData.autoTransferAmount ?? null,
       type: nextData.type,
     });
   } catch (error) {

@@ -4,6 +4,7 @@ import { salaryPaySchema } from "@/lib/validators";
 import { computeMonthlyAvailable, ensureRolloverCategory, fetchUserTransactions } from "@/lib/finance";
 import { finalDayFromMonthKey, getMonthKey, previousMonthKey } from "@/lib/date";
 import { db } from "@/lib/firebase";
+import { omitUndefinedValues } from "@/lib/firestore-utils";
 import { ZodError } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -92,17 +93,21 @@ export async function POST(request: NextRequest) {
       const batch = db.batch();
       splits.forEach((split) => {
         const docRef = db.collection("transactions").doc();
-        batch.set(docRef, {
-          userId: user.id,
-          type: "savings_deposit",
-          amount: split.amount,
-          date: isoDate,
-          monthKey: requestedMonthKey,
-          savingsCategoryId: split.savingsCategoryId,
-          depositSource: "available",
-          note: split.note,
-          createdAt: new Date().toISOString(),
-        });
+        batch.set(
+          docRef,
+          omitUndefinedValues({
+            userId: user.id,
+            type: "savings_deposit",
+            amount: split.amount,
+            date: isoDate,
+            monthKey: requestedMonthKey,
+            savingsCategoryId: split.savingsCategoryId,
+            depositSource: "available",
+            note: split.note,
+            salaryPaymentId: salaryDoc.id,
+            createdAt: new Date().toISOString(),
+          })
+        );
       });
       await batch.commit();
     }
@@ -118,5 +123,42 @@ export async function POST(request: NextRequest) {
 
     console.error("Salary pay error", error);
     return NextResponse.json({ message: "Unable to mark salary as paid" }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const user = await requireSessionUser(request);
+    const monthKey = request.nextUrl.searchParams.get("monthKey");
+    if (!monthKey) {
+      return NextResponse.json({ message: "monthKey is required" }, { status: 400 });
+    }
+
+    const snapshot = await db.collection("transactions").where("userId", "==", user.id).get();
+    const salaryDoc = snapshot.docs.find(
+      (doc) => doc.data().type === "salary_payment" && doc.data().monthKey === monthKey
+    );
+
+    if (!salaryDoc) {
+      return NextResponse.json({ message: "Salary not found for month" }, { status: 404 });
+    }
+
+    const related = await db
+      .collection("transactions")
+      .where("salaryPaymentId", "==", salaryDoc.id)
+      .get();
+
+    const batch = db.batch();
+    related.docs.forEach((doc) => batch.delete(doc.ref));
+    batch.delete(salaryDoc.ref);
+    await batch.commit();
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    }
+    console.error("Salary undo error", error);
+    return NextResponse.json({ message: "Unable to remove salary" }, { status: 500 });
   }
 }

@@ -4,6 +4,7 @@ import { transactionSchema } from "@/lib/validators";
 import { getMonthKey } from "@/lib/date";
 import { ensureSavingsWithdrawalAllowed, getSavingsBalance } from "@/lib/finance";
 import { db } from "@/lib/firebase";
+import { omitUndefinedValues } from "@/lib/firestore-utils";
 import { ZodError } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,7 @@ function mapTransaction(doc: FirebaseFirestore.QueryDocumentSnapshot<FirebaseFir
     paymentSource: data.paymentSource,
     savingsCategoryId: data.savingsCategoryId,
     depositSource: data.depositSource,
+    salaryPaymentId: data.salaryPaymentId,
   };
 }
 
@@ -61,16 +63,18 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ message: "Income source required" }, { status: 400 });
       }
 
-      const docRef = await db.collection("transactions").add({
-        userId: user.id,
-        type: "income",
-        amount: payload.amount,
-        date: isoDate,
-        monthKey,
-        note: payload.note,
-        incomeSource: payload.incomeSource,
-        createdAt: new Date().toISOString(),
-      });
+      const docRef = await db.collection("transactions").add(
+        omitUndefinedValues({
+          userId: user.id,
+          type: "income",
+          amount: payload.amount,
+          date: isoDate,
+          monthKey,
+          note: payload.note,
+          incomeSource: payload.incomeSource,
+          createdAt: new Date().toISOString(),
+        })
+      );
 
       return NextResponse.json({ _id: docRef.id });
     }
@@ -111,18 +115,20 @@ export async function POST(request: NextRequest) {
         ensureSavingsWithdrawalAllowed(balance, payload.amount);
       }
 
-      const docRef = await db.collection("transactions").add({
-        userId: user.id,
-        type: "expense",
-        amount: payload.amount,
-        date: isoDate,
-        monthKey,
-        note: payload.note,
-        expenseCategoryId: payload.expenseCategoryId,
-        paymentSource,
-        savingsCategoryId: savingsCategoryId || null,
-        createdAt: new Date().toISOString(),
-      });
+      const docRef = await db.collection("transactions").add(
+        omitUndefinedValues({
+          userId: user.id,
+          type: "expense",
+          amount: payload.amount,
+          date: isoDate,
+          monthKey,
+          note: payload.note,
+          expenseCategoryId: payload.expenseCategoryId,
+          paymentSource,
+          savingsCategoryId: savingsCategoryId || null,
+          createdAt: new Date().toISOString(),
+        })
+      );
 
       return NextResponse.json({ _id: docRef.id });
     }
@@ -137,17 +143,19 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ message: "Savings category not found" }, { status: 400 });
       }
 
-      const docRef = await db.collection("transactions").add({
-        userId: user.id,
-        type: "savings_deposit",
-        amount: payload.amount,
-        date: isoDate,
-        monthKey,
-        note: payload.note,
-        savingsCategoryId: payload.savingsCategoryId,
-        depositSource: payload.depositSource || "available",
-        createdAt: new Date().toISOString(),
-      });
+      const docRef = await db.collection("transactions").add(
+        omitUndefinedValues({
+          userId: user.id,
+          type: "savings_deposit",
+          amount: payload.amount,
+          date: isoDate,
+          monthKey,
+          note: payload.note,
+          savingsCategoryId: payload.savingsCategoryId,
+          depositSource: payload.depositSource || "available",
+          createdAt: new Date().toISOString(),
+        })
+      );
 
       return NextResponse.json({ _id: docRef.id });
     }

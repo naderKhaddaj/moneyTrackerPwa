@@ -5,6 +5,7 @@ import { getMonthKey } from "@/lib/date";
 import { ensureSavingsWithdrawalAllowed, getSavingsBalance } from "@/lib/finance";
 import { db } from "@/lib/firebase";
 import { ZodError } from "zod";
+import { omitUndefinedValues } from "@/lib/firestore-utils";
 
 export const dynamic = "force-dynamic";
 
@@ -28,18 +29,20 @@ export async function POST(request: NextRequest) {
     const balance = await getSavingsBalance(user.id, savingsDoc.id);
     ensureSavingsWithdrawalAllowed(balance, payload.amount);
 
-    const docRef = await db.collection("transactions").add({
-      userId: user.id,
-      type: "expense",
-      amount: payload.amount,
-      date: date.toISOString(),
-      monthKey,
-      note: payload.note,
-      expenseCategoryId: payload.expenseCategoryId,
-      paymentSource: `savings:${payload.savingsCategoryId}`,
-      savingsCategoryId: payload.savingsCategoryId,
-      createdAt: new Date().toISOString(),
-    });
+    const docRef = await db.collection("transactions").add(
+      omitUndefinedValues({
+        userId: user.id,
+        type: "expense",
+        amount: payload.amount,
+        date: date.toISOString(),
+        monthKey,
+        note: payload.note,
+        expenseCategoryId: payload.expenseCategoryId,
+        paymentSource: `savings:${payload.savingsCategoryId}`,
+        savingsCategoryId: payload.savingsCategoryId,
+        createdAt: new Date().toISOString(),
+      })
+    );
 
     return NextResponse.json({ _id: docRef.id });
   } catch (error) {

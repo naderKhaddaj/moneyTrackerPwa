@@ -22,6 +22,7 @@ export function IncomeClient() {
   const [date, setDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const total = transactions.reduce((sum, txn) => sum + txn.amount, 0);
 
@@ -54,6 +55,27 @@ export function IncomeClient() {
       setMessage(error instanceof Error ? error.message : "Unable to save income");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleDelete(transactionId: string) {
+    if (!window.confirm("Delete this income entry?")) return;
+    setDeletingId(transactionId);
+    setMessage(null);
+    try {
+      const response = await fetch(`/api/transactions/${transactionId}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.message || "Unable to delete income");
+      }
+      setMessage("Deleted");
+      refresh();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to delete income");
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -120,6 +142,16 @@ export function IncomeClient() {
                   <p className="font-semibold">{formatCurrency(txn.amount, currency)}</p>
                   <p className="text-xs text-gray-500">{format(new Date(txn.date), "MMM d")}</p>
                 </div>
+              </div>
+              <div className="mt-2 flex justify-end">
+                <button
+                  type="button"
+                  className="text-xs font-semibold text-danger hover:underline disabled:opacity-60"
+                  onClick={() => handleDelete(txn._id)}
+                  disabled={deletingId === txn._id}
+                >
+                  {deletingId === txn._id ? "Deleting..." : "Delete"}
+                </button>
               </div>
             </div>
           ))}
