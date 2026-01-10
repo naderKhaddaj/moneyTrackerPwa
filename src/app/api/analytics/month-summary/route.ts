@@ -40,8 +40,10 @@ export async function GET(request: NextRequest) {
     const savingsFromSalary = transactions
       .filter((txn) => txn.type === "savings_deposit" && !!txn.salaryPaymentId)
       .reduce((sum, txn) => sum + txn.amount, 0);
-    // Available for the month = salary paid minus amounts moved into savings immediately from salary
-    const availableBalance = Math.max(summary.salaryPaid - savingsFromSalary, 0);
+    const incomeToAvailable = transactions
+      .filter((txn) => txn.type === "income" && !txn.incomeDepositToSavingsCategoryId)
+      .reduce((sum, txn) => sum + txn.amount, 0);
+    const availableBalance = Math.max(summary.salaryPaid + incomeToAvailable - savingsFromSalary, 0);
 
     const categoriesSnapshot = await db
       .collection("categories")

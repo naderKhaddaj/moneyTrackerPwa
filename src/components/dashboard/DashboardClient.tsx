@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
+import { format } from "date-fns";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useMonth } from "@/hooks/useMonth";
 import { useMonthSummary } from "@/hooks/useMonthSummary";
 import { useSalarySettings } from "@/hooks/useSalarySettings";
 import { useYearSpending } from "@/hooks/useYearSpending";
+import { useCardAccount } from "@/hooks/useCardAccount";
 import { formatCurrency } from "@/utils/currency";
 
 function MonthSwitcher({
@@ -70,6 +72,8 @@ export function DashboardClient() {
   const currency = settings?.currency ?? "USD";
   const year = Number(month.monthKey.split("-")[0]);
   const { trend } = useYearSpending(year);
+  const { card: cardOverview, loading: cardLoading } = useCardAccount();
+  const cardCurrency = cardOverview?.account.currency || currency;
 
   const totalExpenses =
     (summary?.expensesFromAvailable || 0) + (summary?.expensesFromSavings || 0);
@@ -131,6 +135,50 @@ export function DashboardClient() {
               currency
             )} vs ${summary.comparison.previousMonthKey}`}
         </p>
+      </section>
+
+      <section className="card mt-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="section-title mb-0">Card balance</p>
+            <p className="text-3xl font-semibold">
+              {cardLoading ? "..." : formatCurrency(cardOverview?.account.balance || 0, cardCurrency)}
+            </p>
+            <p className="text-sm text-gray-500">
+              Emergency buffer {formatCurrency(cardOverview?.account.emergencyBuffer || 0, cardCurrency)}
+            </p>
+          </div>
+          <Link href="/card" className="text-sm font-semibold text-primary">
+            Open card →
+          </Link>
+        </div>
+        {cardOverview?.reminder ? (
+          <div className="mt-4 rounded-3xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <p className="font-semibold">Upcoming shortfall</p>
+            <p className="mt-1">{cardOverview.reminder.message}</p>
+          </div>
+        ) : (
+          <p className="mt-4 text-sm text-gray-500">All upcoming fees are covered.</p>
+        )}
+        <div className="mt-4">
+          <p className="text-xs uppercase tracking-wide text-gray-500">Next charges</p>
+          <ul className="mt-2 space-y-2 text-sm">
+            {(cardOverview?.upcomingFees || []).slice(0, 3).map((fee) => (
+              <li key={fee.feeId} className="flex items-center justify-between rounded-2xl border border-black/5 px-3 py-2">
+                <div>
+                  <p className="font-semibold">{fee.name}</p>
+                  <p className="text-xs text-gray-500">Due {format(new Date(fee.nextDueDate), "MMM d")}</p>
+                </div>
+                <p className="font-semibold">
+                  {formatCurrency(fee.amount, cardCurrency)}
+                </p>
+              </li>
+            ))}
+            {!(cardOverview?.upcomingFees?.length || 0) && (
+              <li className="text-xs text-gray-500">No scheduled fees in the next cycle.</li>
+            )}
+          </ul>
+        </div>
       </section>
 
       <section className="card mt-5">

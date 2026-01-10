@@ -56,6 +56,67 @@ export async function PATCH(
       return NextResponse.json({ message: "Transaction not found" }, { status: 404 });
     }
 
+    if (existing.type === "income") {
+      const amount = payload.amount ?? existing.amount;
+      const date = payload.date ? new Date(payload.date) : new Date(existing.date);
+      const updates: Record<string, unknown> = {
+        amount,
+        note: payload.note,
+        incomeSource: payload.incomeSource ?? existing.incomeSource,
+        updatedAt: new Date().toISOString(),
+      };
+
+      if (payload.date) {
+        updates.date = date.toISOString();
+        updates.monthKey = getMonthKey(date);
+      }
+
+      const depositCategoryId: string | null =
+        payload.depositToSavingsCategoryId === undefined
+          ? existing.incomeDepositToSavingsCategoryId ?? null
+          : payload.depositToSavingsCategoryId || null;
+
+      if (depositCategoryId) {
+        const savingsDoc = await db.collection("categories").doc(depositCategoryId).get();
+        if (!savingsDoc.exists || savingsDoc.data()?.userId !== user.id || savingsDoc.data()?.type !== "savings") {
+          return NextResponse.json({ message: "Savings category not found" }, { status: 400 });
+        }
+      }
+
+      updates.incomeDepositToSavingsCategoryId = depositCategoryId;
+      await docRef.update(omitUndefinedValues(updates));
+
+      const depositsSnapshot = await db
+        .collection("transactions")
+        .where("incomeTransactionId", "==", docRef.id)
+        .get();
+      const relatedDeposit = depositsSnapshot.docs[0];
+      const depositData = omitUndefinedValues({
+        userId: user.id,
+        type: "savings_deposit",
+        amount,
+        date: date.toISOString(),
+        monthKey: getMonthKey(date),
+        savingsCategoryId: depositCategoryId || undefined,
+        depositSource: "available",
+        note: payload.note ?? relatedDeposit?.data()?.note ?? existing.note,
+        incomeTransactionId: docRef.id,
+        createdAt: relatedDeposit?.data()?.createdAt || new Date().toISOString(),
+      });
+
+      if (depositCategoryId) {
+        if (relatedDeposit) {
+          await relatedDeposit.ref.update(depositData);
+        } else {
+          await db.collection("transactions").add(depositData);
+        }
+      } else if (relatedDeposit) {
+        await relatedDeposit.ref.delete();
+      }
+
+      return NextResponse.json({ success: true });
+    }
+
     if (existing.type !== "expense") {
       return NextResponse.json({ message: "Only expenses can be updated" }, { status: 400 });
     }

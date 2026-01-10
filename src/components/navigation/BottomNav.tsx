@@ -11,13 +11,15 @@ import {
   FiTrendingUp,
   FiCreditCard,
   FiShield,
+  FiShoppingCart,
 } from "react-icons/fi";
 
 const tabs = [
   { href: "/dashboard", label: "Dashboard", icon: FiHome },
   { href: "/salary", label: "Salary", icon: FiBriefcase },
   { href: "/income", label: "Income", icon: FiTrendingUp },
-  { href: "/expenses", label: "Expenses", icon: FiCreditCard },
+  { href: "/expenses", label: "Expenses", icon: FiShoppingCart },
+  { href: "/card", label: "Card", icon: FiCreditCard },
   { href: "/savings", label: "Savings", icon: FiShield },
 ];
 

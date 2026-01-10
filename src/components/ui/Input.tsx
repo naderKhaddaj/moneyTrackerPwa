@@ -16,7 +16,7 @@ export const Input = forwardRef<HTMLInputElement, Props>(
           ref={ref}
           type={type}
           className={clsx(
-            "w-full rounded-2xl border border-black/10 bg-white px-4 py-3 text-base focus:border-primary focus:outline-none",
+            "min-w-0 w-full rounded-2xl border border-black/10 bg-white px-4 py-3 text-base focus:border-primary focus:outline-none",
             className,
           )}
           {...props}

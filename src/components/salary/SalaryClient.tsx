@@ -38,6 +38,8 @@ export function SalaryClient({ initialSettings }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [payMessage, setPayMessage] = useState<string | null>(null);
   const [removingSalary, setRemovingSalary] = useState(false);
+  const [showSettingsForm, setShowSettingsForm] = useState(false);
+  const [showPayForm, setShowPayForm] = useState(false);
 
   useEffect(() => {
     if (settings) {
@@ -194,42 +196,62 @@ export function SalaryClient({ initialSettings }: Props) {
       />
 
       <section className="card">
-        <p className="section-title">Salary settings</p>
-        <form onSubmit={handleSettingsSubmit} className="space-y-3">
-          <Input
-            type="number"
-            min={0}
-            step="0.01"
-            value={salaryAmount}
-            onChange={(e) => setSalaryAmount(Number(e.target.value))}
-            placeholder="Monthly salary"
-            required
-          />
-          <Input
-            value={currency}
-            onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-            placeholder="Currency (USD)"
-            maxLength={5}
-            required
-          />
-          {feedback && <p className="text-sm text-gray-500">{feedback}</p>}
-          <Button type="submit" disabled={saving}>
-            {saving ? "Saving..." : "Save settings"}
+        <div className="flex items-center justify-between gap-2">
+          <p className="section-title mb-0">Salary settings</p>
+          <Button
+            type="button"
+            variant={showSettingsForm ? "primary" : "secondary"}
+            onClick={() => setShowSettingsForm((prev) => !prev)}
+          >
+            {showSettingsForm ? "Hide form" : "Edit settings"}
           </Button>
-        </form>
+        </div>
+        {showSettingsForm && (
+          <form onSubmit={handleSettingsSubmit} className="mt-3 space-y-3">
+            <Input
+              type="number"
+              min={0}
+              step="0.01"
+              value={salaryAmount}
+              onChange={(e) => setSalaryAmount(Number(e.target.value))}
+              placeholder="Monthly salary"
+              required
+            />
+            <Input
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+              placeholder="Currency (USD)"
+              maxLength={5}
+              required
+            />
+            {feedback && <p className="text-sm text-gray-500">{feedback}</p>}
+            <Button type="submit" disabled={saving}>
+              {saving ? "Saving..." : "Save settings"}
+            </Button>
+          </form>
+        )}
       </section>
 
       <section className="card mt-5">
         <div className="flex items-center justify-between">
           <p className="section-title mb-0">Mark salary as paid</p>
-          <div className="flex items-center gap-2 rounded-2xl bg-muted px-3 py-2 text-sm">
-            <button type="button" onClick={month.previous} className="text-gray-500">
-              ◀
-            </button>
-            <span>{month.displayLabel}</span>
-            <button type="button" onClick={month.next} className="text-gray-500">
-              ▶
-            </button>
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 rounded-2xl bg-muted px-3 py-2 text-sm">
+              <button type="button" onClick={month.previous} className="text-gray-500">
+                ◀
+              </button>
+              <span>{month.displayLabel}</span>
+              <button type="button" onClick={month.next} className="text-gray-500">
+                ▶
+              </button>
+            </div>
+            <Button
+              type="button"
+              variant={showPayForm ? "primary" : "secondary"}
+              onClick={() => setShowPayForm((prev) => !prev)}
+            >
+              {showPayForm ? "Hide form" : "Mark as paid"}
+            </Button>
           </div>
         </div>
         {salaryAlreadyPaid ? (
@@ -247,10 +269,11 @@ export function SalaryClient({ initialSettings }: Props) {
         ) : (
           <p className="text-sm text-gray-500">Remaining balance moves to savings automatically.</p>
         )}
-        <form onSubmit={handleSalaryPay} className="mt-4 space-y-4">
-          <div className="rounded-2xl bg-muted p-3 text-sm">
-            <div className="flex justify-between">
-              <span>Planned amount</span>
+        {showPayForm && (
+          <form onSubmit={handleSalaryPay} className="mt-4 space-y-4">
+            <div className="rounded-2xl bg-muted p-3 text-sm">
+              <div className="flex justify-between">
+                <span>Planned amount</span>
               <span>{formatCurrency(salaryAmount || 0, currency)}</span>
             </div>
             {automaticPlans.length > 0 && (
@@ -313,7 +336,8 @@ export function SalaryClient({ initialSettings }: Props) {
           <Button type="submit" disabled={salaryAlreadyPaid || submitting}>
             {salaryAlreadyPaid ? "Already paid" : submitting ? "Recording..." : "Mark as paid"}
           </Button>
-        </form>
+          </form>
+        )}
       </section>
 
       <section className="card mt-5">

@@ -38,6 +38,8 @@ export function ExpensesClient() {
   const [spendDate, setSpendDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [spendMessage, setSpendMessage] = useState<string | null>(null);
   const [savingSpend, setSavingSpend] = useState(false);
+  const [showAddExpense, setShowAddExpense] = useState(false);
+  const [showSpendForm, setShowSpendForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingForm, setEditingForm] = useState({
     amount: 0,
@@ -230,10 +232,20 @@ export function ExpensesClient() {
     <div>
       <PageHeader title="Expenses" subtitle="Track categories and payment sources" />
 
-      <section className="card">
-        <p className="section-title">Add expense</p>
-        <form onSubmit={handleExpenseSubmit} className="space-y-3">
-          <Input
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant={showAddExpense ? "primary" : "secondary"} onClick={() => setShowAddExpense((prev) => !prev)}>
+          {showAddExpense ? "Hide add form" : "Add expense"}
+        </Button>
+        <Button type="button" variant={showSpendForm ? "primary" : "secondary"} onClick={() => setShowSpendForm((prev) => !prev)}>
+          {showSpendForm ? "Hide spend form" : "Spend from savings"}
+        </Button>
+      </div>
+
+      {showAddExpense && (
+        <section className="card mt-5">
+          <p className="section-title">Add expense</p>
+          <form onSubmit={handleExpenseSubmit} className="space-y-3">
+            <Input
             type="number"
             min={0}
             step="0.01"
@@ -299,17 +311,19 @@ export function ExpensesClient() {
             value={expenseNote}
             onChange={(e) => setExpenseNote(e.target.value)}
           />
-          {expenseMessage && <p className="text-sm text-gray-600">{expenseMessage}</p>}
-          <Button type="submit" disabled={savingExpense}>
-            {savingExpense ? "Saving..." : "Save expense"}
-          </Button>
-        </form>
-      </section>
+            {expenseMessage && <p className="text-sm text-gray-600">{expenseMessage}</p>}
+            <Button type="submit" disabled={savingExpense}>
+              {savingExpense ? "Saving..." : "Save expense"}
+            </Button>
+          </form>
+        </section>
+      )}
 
-      <section className="card mt-5">
-        <p className="section-title">Spend from savings</p>
-        <form onSubmit={handleSpendSubmit} className="space-y-3">
-          <Input
+      {showSpendForm && (
+        <section className="card mt-5">
+          <p className="section-title">Spend from savings</p>
+          <form onSubmit={handleSpendSubmit} className="space-y-3">
+            <Input
             type="number"
             min={0}
             step="0.01"
@@ -349,12 +363,13 @@ export function ExpensesClient() {
             value={spendNote}
             onChange={(e) => setSpendNote(e.target.value)}
           />
-          {spendMessage && <p className="text-sm text-gray-600">{spendMessage}</p>}
-          <Button type="submit" disabled={savingSpend}>
-            {savingSpend ? "Saving..." : "Record spend"}
-          </Button>
-        </form>
-      </section>
+            {spendMessage && <p className="text-sm text-gray-600">{spendMessage}</p>}
+            <Button type="submit" disabled={savingSpend}>
+              {savingSpend ? "Saving..." : "Record spend"}
+            </Button>
+          </form>
+        </section>
+      )}
 
       <section className="card mt-5">
         <div className="flex items-center justify-between">

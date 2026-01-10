@@ -11,6 +11,7 @@ const tabs = [
   { href: "/salary", label: "Salary" },
   { href: "/income", label: "Income" },
   { href: "/expenses", label: "Expenses" },
+  { href: "/card", label: "Card" },
   { href: "/savings", label: "Savings" },
   { href: "/settings", label: "Settings" },
 ];

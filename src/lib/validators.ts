@@ -15,6 +15,22 @@ const optionalDateString = z.preprocess(
     .optional(),
 );
 
+const requiredDateString = z.preprocess(
+  (value) => {
+    if (value instanceof Date) {
+      return value.toISOString();
+    }
+    if (typeof value === "string") {
+      return value.trim();
+    }
+    return value;
+  },
+  z
+    .string()
+    .min(1)
+    .refine((value) => !Number.isNaN(Date.parse(value)), { message: "Invalid date" }),
+);
+
 export const registerSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8),
@@ -67,6 +83,7 @@ export const transactionSchema = z.object({
   paymentSource: z.string().optional(),
   savingsCategoryId: z.string().optional(),
   depositSource: z.enum(["available"]).optional(),
+  depositToSavingsCategoryId: z.string().optional(),
 });
 
 export const updateTransactionSchema = z.object({
@@ -76,6 +93,8 @@ export const updateTransactionSchema = z.object({
   expenseCategoryId: z.string().optional(),
   paymentSource: z.string().optional(),
   savingsCategoryId: z.string().optional(),
+  incomeSource: z.string().min(1).optional(),
+  depositToSavingsCategoryId: z.string().optional().nullable(),
 });
 
 export const savingsSpendSchema = z.object({
@@ -88,4 +107,34 @@ export const savingsSpendSchema = z.object({
 
 export const monthQuerySchema = z.object({
   monthKey: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+});
+
+export const cardTransferSchema = z.object({
+  action: z.enum(["fill", "withdraw"]),
+  amount: z.coerce.number().positive(),
+  note: z.string().max(160).optional(),
+});
+
+export const cardAccountSettingsSchema = z.object({
+  emergencyBuffer: z.coerce.number().min(0).max(100000),
+});
+
+export const cardRecurringFeeSchema = z.object({
+  name: z.string().min(1).max(80),
+  amount: z.coerce.number().positive(),
+  nextDueDate: requiredDateString,
+  repeatIntervalDays: z.coerce.number().int().min(1).max(365).default(30),
+  leadDays: z.coerce.number().int().min(0).max(60).default(5),
+  autoDeduct: z.boolean().optional(),
+  note: z.string().max(160).optional(),
+});
+
+export const cardRecurringFeeUpdateSchema = z.object({
+  name: z.string().min(1).max(80).optional(),
+  amount: z.coerce.number().positive().optional(),
+  nextDueDate: requiredDateString.optional(),
+  repeatIntervalDays: z.coerce.number().int().min(1).max(365).optional(),
+  leadDays: z.coerce.number().int().min(0).max(60).optional(),
+  autoDeduct: z.boolean().optional(),
+  note: z.string().max(160).optional(),
 });

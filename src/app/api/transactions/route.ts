@@ -63,6 +63,15 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ message: "Income source required" }, { status: 400 });
       }
 
+      let savingsCategoryId: string | null = null;
+      if (payload.depositToSavingsCategoryId) {
+        const savingsDoc = await db.collection("categories").doc(payload.depositToSavingsCategoryId).get();
+        if (!savingsDoc.exists || savingsDoc.data()?.userId !== user.id || savingsDoc.data()?.type !== "savings") {
+          return NextResponse.json({ message: "Savings category not found" }, { status: 400 });
+        }
+        savingsCategoryId = savingsDoc.id;
+      }
+
       const docRef = await db.collection("transactions").add(
         omitUndefinedValues({
           userId: user.id,
@@ -72,9 +81,27 @@ export async function POST(request: NextRequest) {
           monthKey,
           note: payload.note,
           incomeSource: payload.incomeSource,
+          incomeDepositToSavingsCategoryId: savingsCategoryId,
           createdAt: new Date().toISOString(),
         })
       );
+
+      if (savingsCategoryId) {
+        await db.collection("transactions").add(
+          omitUndefinedValues({
+            userId: user.id,
+            type: "savings_deposit",
+            amount: payload.amount,
+            date: isoDate,
+            monthKey,
+            savingsCategoryId,
+            depositSource: "available",
+            note: payload.note,
+            incomeTransactionId: docRef.id,
+            createdAt: new Date().toISOString(),
+          })
+        );
+      }
 
       return NextResponse.json({ _id: docRef.id });
     }

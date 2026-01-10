@@ -1,6 +1,7 @@
 "use client";
 
 import clsx from "clsx";
+import { FiSun, FiMoon } from "react-icons/fi";
 import { useTheme } from "@/components/providers/ThemeProvider";
 
 type Props = {
@@ -17,14 +18,21 @@ export function ThemeToggle({ compact, className }: Props) {
       type="button"
       onClick={toggleTheme}
       className={clsx(
-        "flex items-center gap-2 rounded-full border border-black/10 bg-white px-3 py-2 text-sm font-medium text-gray-600 shadow-sm transition-colors hover:bg-primary/10",
-        compact && "h-10 w-10 justify-center rounded-2xl border-none bg-transparent shadow-none",
+        "relative flex h-9 w-16 items-center rounded-full border border-black/10 bg-muted px-1 text-xs font-medium text-gray-500 transition-colors",
+        isDark ? "bg-primary/20 text-white" : "bg-white",
+        compact && "h-8 w-14",
         className,
       )}
       aria-label="Toggle theme"
     >
-      <span aria-hidden>{isDark ? "🌙" : "☀️"}</span>
-      {!compact && <span>{isDark ? "Dark" : "Light"}</span>}
+      <span
+        className="absolute inset-y-1 w-7 rounded-full bg-white shadow-card transition-all"
+        style={{ left: isDark ? "calc(100% - 1.75rem)" : "0.25rem" }}
+      />
+      <div className="relative flex w-full justify-between px-1">
+        <FiSun className={clsx("text-sm", isDark && "text-white/60")} />
+        <FiMoon className={clsx("text-sm", !isDark && "text-primary/60")} />
+      </div>
     </button>
   );
 }

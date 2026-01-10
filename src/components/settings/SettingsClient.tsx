@@ -48,6 +48,8 @@ export function SettingsClient() {
   const [transferTargets, setTransferTargets] = useState<Record<string, string>>({});
   const [mobileExpenseOpen, setMobileExpenseOpen] = useState<Record<string, boolean>>({});
   const [mobileSavingsOpen, setMobileSavingsOpen] = useState<Record<string, boolean>>({});
+  const [showAddExpenseCategory, setShowAddExpenseCategory] = useState(false);
+  const [showAddSavingsCategory, setShowAddSavingsCategory] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutMessage, setLogoutMessage] = useState<string | null>(null);
   const displayCurrency = settings?.currency || currency;
@@ -306,29 +308,42 @@ export function SettingsClient() {
       </section>
 
       <section className="card mt-5">
-        <p className="section-title">Expense categories</p>
-        <form
-          onSubmit={async (event) => {
-            event.preventDefault();
-            await handleAddCategory("expense");
-          }}
-          className="space-y-3"
-        >
-          <Input
-            placeholder="Name"
-            value={expenseName}
-            onChange={(e) => setExpenseName(e.target.value)}
-            required
-          />
-          <Textarea
-            rows={2}
-            placeholder="Description"
-            value={expenseDescription}
-            onChange={(e) => setExpenseDescription(e.target.value)}
-          />
-          <Button type="submit">Add category</Button>
-        </form>
-        {expenseMessage && <p className="mt-2 text-sm text-gray-500">{expenseMessage}</p>}
+        <div className="flex items-center justify-between gap-2">
+          <p className="section-title mb-0">Expense categories</p>
+          <Button
+            type="button"
+            variant={showAddExpenseCategory ? "primary" : "secondary"}
+            onClick={() => setShowAddExpenseCategory((prev) => !prev)}
+          >
+            {showAddExpenseCategory ? "Hide form" : "Add category"}
+          </Button>
+        </div>
+        {showAddExpenseCategory && (
+          <form
+            onSubmit={async (event) => {
+              event.preventDefault();
+              await handleAddCategory("expense");
+            }}
+            className="mt-3 space-y-3"
+          >
+            <Input
+              placeholder="Name"
+              value={expenseName}
+              onChange={(e) => setExpenseName(e.target.value)}
+              required
+            />
+            <Textarea
+              rows={2}
+              placeholder="Description"
+              value={expenseDescription}
+              onChange={(e) => setExpenseDescription(e.target.value)}
+            />
+            <Button type="submit">Add category</Button>
+          </form>
+        )}
+        {expenseMessage && showAddExpenseCategory && (
+          <p className="mt-2 text-sm text-gray-500">{expenseMessage}</p>
+        )}
         <div className="mt-4 text-sm">
           {expenseRows.length === 0 && (
             <p className="text-sm text-gray-500">No expense categories yet. Add your first one above.</p>
@@ -541,45 +556,58 @@ export function SettingsClient() {
       </section>
 
       <section className="card mt-5">
-        <p className="section-title">Savings categories</p>
-        <form
-          onSubmit={async (event) => {
-            event.preventDefault();
-            await handleAddCategory("savings");
-          }}
-          className="space-y-3"
-        >
-          <Input
-            placeholder="Name"
-            value={savingsName}
-            onChange={(e) => setSavingsName(e.target.value)}
-            required
-          />
-          <Textarea
-            rows={2}
-            placeholder="Description"
-            value={savingsDescription}
-            onChange={(e) => setSavingsDescription(e.target.value)}
-          />
-          <Input
-            type="number"
-            min={0}
-            step="0.01"
-            placeholder="Goal amount"
-            value={savingsGoal}
-            onChange={(e) => setSavingsGoal(e.target.value)}
-          />
-          <Input
-            type="number"
-            min={0}
-            step="0.01"
-            placeholder="Monthly salary transfer"
-            value={savingsAutoTransfer}
-            onChange={(e) => setSavingsAutoTransfer(e.target.value)}
-          />
-          <Button type="submit">Add category</Button>
-        </form>
-        {savingsMessage && <p className="mt-2 text-sm text-gray-500">{savingsMessage}</p>}
+        <div className="flex items-center justify-between gap-2">
+          <p className="section-title mb-0">Savings categories</p>
+          <Button
+            type="button"
+            variant={showAddSavingsCategory ? "primary" : "secondary"}
+            onClick={() => setShowAddSavingsCategory((prev) => !prev)}
+          >
+            {showAddSavingsCategory ? "Hide form" : "Add category"}
+          </Button>
+        </div>
+        {showAddSavingsCategory && (
+          <form
+            onSubmit={async (event) => {
+              event.preventDefault();
+              await handleAddCategory("savings");
+            }}
+            className="mt-3 space-y-3"
+          >
+            <Input
+              placeholder="Name"
+              value={savingsName}
+              onChange={(e) => setSavingsName(e.target.value)}
+              required
+            />
+            <Textarea
+              rows={2}
+              placeholder="Description"
+              value={savingsDescription}
+              onChange={(e) => setSavingsDescription(e.target.value)}
+            />
+            <Input
+              type="number"
+              min={0}
+              step="0.01"
+              placeholder="Goal amount"
+              value={savingsGoal}
+              onChange={(e) => setSavingsGoal(e.target.value)}
+            />
+            <Input
+              type="number"
+              min={0}
+              step="0.01"
+              placeholder="Monthly salary transfer"
+              value={savingsAutoTransfer}
+              onChange={(e) => setSavingsAutoTransfer(e.target.value)}
+            />
+            <Button type="submit">Add category</Button>
+          </form>
+        )}
+        {savingsMessage && showAddSavingsCategory && (
+          <p className="mt-2 text-sm text-gray-500">{savingsMessage}</p>
+        )}
         <div className="mt-4 text-sm">
           {savingsRows.length === 0 && (
             <p className="text-sm text-gray-500">No savings categories yet. Create one above.</p>

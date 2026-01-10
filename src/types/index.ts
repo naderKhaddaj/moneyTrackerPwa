@@ -36,6 +36,8 @@ export type Transaction = {
   rolloverFromMonthKey?: string | null;
   salarySettingAmount?: number;
   salaryPaymentId?: string;
+  incomeDepositToSavingsCategoryId?: string;
+  incomeTransactionId?: string;
 };
 
 export type SalarySettings = {
@@ -74,4 +76,37 @@ export type SavingsGoalSummary = {
   remainingAmount: number;
   monthsToGoal?: number;
   averageMonthlyContribution?: number;
+};
+
+export type CardTransactionType = "deposit" | "withdrawal" | "recurring_fee";
+
+export type CardTransaction = {
+  _id: string;
+  type: CardTransactionType;
+  amount: number;
+  createdAt: string;
+  note?: string;
+  recurringFeeId?: string | null;
+  resultingBalance?: number;
+};
+
+export type CardRecurringFee = {
+  _id: string;
+  name: string;
+  amount: number;
+  nextDueDate: string;
+  repeatIntervalDays: number;
+  leadDays: number;
+  autoDeduct: boolean;
+  lastProcessedAt?: string | null;
+  lastFailedAt?: string | null;
+};
+
+export type CardTopUpReminder = {
+  dueDate: string;
+  feeName: string;
+  shortfall: number;
+  recommendedTopUp: number;
+  leadDays: number;
+  message: string;
 };

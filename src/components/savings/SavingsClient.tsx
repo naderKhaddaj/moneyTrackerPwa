@@ -34,6 +34,8 @@ export function SavingsClient() {
   const [spendNote, setSpendNote] = useState("");
   const [spendMessage, setSpendMessage] = useState<string | null>(null);
   const [savingSpend, setSavingSpend] = useState(false);
+  const [showDepositForm, setShowDepositForm] = useState(false);
+  const [showSpendForm, setShowSpendForm] = useState(false);
 
   const totalSavings = useMemo(() => goals.reduce((sum, goal) => sum + goal.currentAmount, 0), [goals]);
 
@@ -127,12 +129,21 @@ export function SavingsClient() {
           <span className="text-sm text-gray-500">{goals.length} categories</span>
         </div>
         <p className="text-3xl font-semibold">{formatCurrency(totalSavings, currency)}</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button type="button" variant={showDepositForm ? "primary" : "secondary"} onClick={() => setShowDepositForm((prev) => !prev)}>
+            {showDepositForm ? "Hide deposit" : "Add deposit"}
+          </Button>
+          <Button type="button" variant={showSpendForm ? "primary" : "secondary"} onClick={() => setShowSpendForm((prev) => !prev)}>
+            {showSpendForm ? "Hide spend" : "Spend from savings"}
+          </Button>
+        </div>
       </section>
 
-      <section className="card mt-5">
-        <p className="section-title">Add deposit</p>
-        <form onSubmit={handleDeposit} className="space-y-3">
-          <Input
+      {showDepositForm && (
+        <section className="card mt-5">
+          <p className="section-title">Add deposit</p>
+          <form onSubmit={handleDeposit} className="space-y-3">
+            <Input
             type="number"
             min={0}
             step="0.01"
@@ -159,17 +170,19 @@ export function SavingsClient() {
             value={depositNote}
             onChange={(e) => setDepositNote(e.target.value)}
           />
-          {depositMessage && <p className="text-sm text-gray-600">{depositMessage}</p>}
-          <Button type="submit" disabled={savingDeposit}>
-            {savingDeposit ? "Saving..." : "Add deposit"}
-          </Button>
-        </form>
-      </section>
+            {depositMessage && <p className="text-sm text-gray-600">{depositMessage}</p>}
+            <Button type="submit" disabled={savingDeposit}>
+              {savingDeposit ? "Saving..." : "Add deposit"}
+            </Button>
+          </form>
+        </section>
+      )}
 
-      <section className="card mt-5">
-        <p className="section-title">Spend from savings</p>
-        <form onSubmit={handleSpend} className="space-y-3">
-          <Input
+      {showSpendForm && (
+        <section className="card mt-5">
+          <p className="section-title">Spend from savings</p>
+          <form onSubmit={handleSpend} className="space-y-3">
+            <Input
             type="number"
             min={0}
             step="0.01"
@@ -201,12 +214,13 @@ export function SavingsClient() {
             value={spendNote}
             onChange={(e) => setSpendNote(e.target.value)}
           />
-          {spendMessage && <p className="text-sm text-gray-600">{spendMessage}</p>}
-          <Button type="submit" disabled={savingSpend}>
-            {savingSpend ? "Saving..." : "Record spend"}
-          </Button>
-        </form>
-      </section>
+            {spendMessage && <p className="text-sm text-gray-600">{spendMessage}</p>}
+            <Button type="submit" disabled={savingSpend}>
+              {savingSpend ? "Saving..." : "Record spend"}
+            </Button>
+          </form>
+        </section>
+      )}
 
       <section className="mt-6 space-y-4">
         {goals.length === 0 && (

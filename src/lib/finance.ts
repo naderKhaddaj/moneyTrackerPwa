@@ -17,6 +17,8 @@ export type FirestoreTransaction = {
   rolloverFromMonthKey?: string | null;
   salarySettingAmount?: number;
   salaryPaymentId?: string;
+  incomeDepositToSavingsCategoryId?: string;
+  incomeTransactionId?: string;
 };
 
 function mapTransaction(doc: FirebaseFirestore.QueryDocumentSnapshot<FirebaseFirestore.DocumentData>) {
@@ -37,6 +39,8 @@ function mapTransaction(doc: FirebaseFirestore.QueryDocumentSnapshot<FirebaseFir
     rolloverFromMonthKey: data.rolloverFromMonthKey,
     salarySettingAmount: data.salarySettingAmount,
     salaryPaymentId: data.salaryPaymentId,
+    incomeDepositToSavingsCategoryId: data.incomeDepositToSavingsCategoryId,
+    incomeTransactionId: data.incomeTransactionId,
   } as FirestoreTransaction;
 }
 
