@@ -223,7 +223,7 @@ export function CardClient({ initialData }: Props) {
       )}
 
       {card?.reminder && (
-        <div className="mb-6 rounded-3xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900">
+        <div className="mb-6 rounded-3xl border border-amber-400/40 bg-amber-300/10 px-5 py-4 text-sm text-[hsl(var(--foreground))]">
           <p className="font-semibold">Top-up reminder</p>
           <p className="mt-1">
             {card.reminder.message} Shortfall: {formatCurrency(card.reminder.shortfall, currency)}.
@@ -267,13 +267,10 @@ export function CardClient({ initialData }: Props) {
 
           <div className="mt-6">
             <p className="text-sm font-medium text-gray-500">Upcoming charges</p>
-            <ul className="mt-2 space-y-2">
+            <ul className="mt-3 space-y-3">
               {upcomingLabels.length === 0 && <li className="text-sm text-gray-500">No upcoming fees</li>}
               {upcomingLabels.map((fee) => (
-                <li
-                  key={fee.feeId}
-                  className="flex items-center justify-between rounded-2xl border border-black/5 px-3 py-2"
-                >
+                <li key={fee.feeId} className="surface flex items-center justify-between gap-3">
                   <div>
                     <p className="text-sm font-semibold">{fee.name}</p>
                     <p className="text-xs text-gray-500">
@@ -291,7 +288,7 @@ export function CardClient({ initialData }: Props) {
         </div>
 
         <div className="space-y-6">
-          <div className="rounded-3xl border border-black/5 p-4">
+          <div className="surface">
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-semibold">Fill card</p>
               <Button
@@ -327,7 +324,7 @@ export function CardClient({ initialData }: Props) {
             )}
           </div>
 
-          <div className="rounded-3xl border border-black/5 p-4">
+          <div className="surface">
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-semibold">Withdraw from card</p>
               <Button
@@ -373,7 +370,7 @@ export function CardClient({ initialData }: Props) {
             <div className="mt-4 space-y-3">
               {(card?.recurringFees || []).length === 0 && <p className="text-sm text-gray-500">No recurring fees yet.</p>}
               {(card?.recurringFees || []).map((fee) => (
-                <div key={fee._id} className="rounded-3xl border border-black/5 p-4">
+                <div key={fee._id} className="surface">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <p className="text-sm font-semibold">{fee.name}</p>
@@ -387,7 +384,13 @@ export function CardClient({ initialData }: Props) {
                     </div>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2 text-xs text-gray-500">
-                    <span className={`rounded-full px-3 py-1 ${fee.autoDeduct ? "bg-emerald-50 text-emerald-700" : "bg-gray-100"}`}>
+                    <span
+                      className={`rounded-full border px-3 py-1 ${
+                        fee.autoDeduct
+                          ? "border-emerald-400/50 bg-emerald-400/10 text-emerald-300"
+                          : "border-white/20 bg-white/5 text-[hsl(var(--foreground))]"
+                      }`}
+                    >
                       {fee.autoDeduct ? "Auto deduct" : "Manual"}
                     </span>
                     {fee.lastProcessedAt && <span>Paid {formatDistanceToNow(new Date(fee.lastProcessedAt), { addSuffix: true })}</span>}
@@ -437,7 +440,7 @@ export function CardClient({ initialData }: Props) {
               </Button>
             </div>
             {showRecurringForm && (
-              <form className="mt-4 space-y-3" onSubmit={handleRecurringSubmit}>
+              <form className="surface mt-4 space-y-3" onSubmit={handleRecurringSubmit}>
                 <Input
                   placeholder="Name"
                   value={recurringForm.name}
@@ -514,14 +517,14 @@ export function CardClient({ initialData }: Props) {
         <ul className="mt-4 space-y-3">
           {(card?.transactions || []).length === 0 && <li className="text-sm text-gray-500">No card movements yet.</li>}
           {(card?.transactions || []).map((txn) => (
-            <li key={txn._id} className="flex items-center justify-between rounded-3xl border border-black/5 px-4 py-3">
+            <li key={txn._id} className="surface flex items-center justify-between gap-4">
               <div>
                 <p className="text-sm font-semibold capitalize">{txn.type.replace("_", " ")}</p>
                 <p className="text-xs text-gray-500">{format(new Date(txn.createdAt), "MMM d, yyyy HH:mm")}</p>
                 {txn.note && <p className="text-xs text-gray-600">{txn.note}</p>}
               </div>
               <div className="text-right">
-                <p className={`text-sm font-semibold ${txn.type === "deposit" ? "text-emerald-600" : "text-red-600"}`}>
+                <p className={`text-sm font-semibold ${txn.type === "deposit" ? "text-emerald-400" : "text-rose-400"}`}>
                   {txn.type === "deposit" ? "+" : "-"}
                   {formatCurrency(txn.amount, currency)}
                 </p>
@@ -539,12 +542,18 @@ export function CardClient({ initialData }: Props) {
           <p className="text-lg font-semibold">Automation log</p>
           <div className="mt-3 space-y-3 text-sm">
             {card.autoCharges.processed.map((entry) => (
-              <div key={`${entry.transactionId}-${entry.feeId}`} className="rounded-3xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-emerald-800">
+              <div
+                key={`${entry.transactionId}-${entry.feeId}`}
+                className="rounded-3xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-3 text-[hsl(var(--foreground))]"
+              >
                 Deducted {formatCurrency(entry.amount, currency)} for {entry.name} ({formatDistanceToNow(new Date(entry.chargedAt), { addSuffix: true })}).
               </div>
             ))}
             {card.autoCharges.skipped.map((entry) => (
-              <div key={entry.feeId} className="rounded-3xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">
+              <div
+                key={entry.feeId}
+                className="rounded-3xl border border-amber-400/40 bg-amber-300/15 px-4 py-3 text-[hsl(var(--foreground))]"
+              >
                 Not enough balance to cover {entry.name} ({formatCurrency(entry.amount, currency)} due {format(new Date(entry.dueDate), "MMM d")}).
               </div>
             ))}

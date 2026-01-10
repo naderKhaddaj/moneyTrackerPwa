@@ -196,10 +196,14 @@ export function SalaryClient({ initialSettings }: Props) {
       />
 
       <section className="card">
-        <div className="flex items-center justify-between gap-2">
-          <p className="section-title mb-0">Salary settings</p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="section-title mb-0">Salary settings</p>
+            <p className="text-xs text-gray-500">Base amount and currency are used across reports.</p>
+          </div>
           <Button
             type="button"
+            size="sm"
             variant={showSettingsForm ? "primary" : "secondary"}
             onClick={() => setShowSettingsForm((prev) => !prev)}
           >
@@ -207,7 +211,7 @@ export function SalaryClient({ initialSettings }: Props) {
           </Button>
         </div>
         {showSettingsForm && (
-          <form onSubmit={handleSettingsSubmit} className="mt-3 space-y-3">
+          <form onSubmit={handleSettingsSubmit} className="surface mt-4 space-y-3">
             <Input
               type="number"
               min={0}
@@ -224,29 +228,43 @@ export function SalaryClient({ initialSettings }: Props) {
               maxLength={5}
               required
             />
-            {feedback && <p className="text-sm text-gray-500">{feedback}</p>}
-            <Button type="submit" disabled={saving}>
-              {saving ? "Saving..." : "Save settings"}
-            </Button>
+            <div className="flex flex-wrap gap-3">
+              <Button type="submit" size="sm" disabled={saving}>
+                {saving ? "Saving..." : "Save settings"}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setShowSettingsForm(false)}
+              >
+                Done
+              </Button>
+            </div>
+            {feedback && <p className="text-xs text-gray-500">{feedback}</p>}
           </form>
         )}
       </section>
 
       <section className="card mt-5">
-        <div className="flex items-center justify-between">
-          <p className="section-title mb-0">Mark salary as paid</p>
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-2 rounded-2xl bg-muted px-3 py-2 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="section-title mb-0">Mark salary as paid</p>
+            <p className="text-xs text-gray-500">Record monthly payout and send planned savings.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2 rounded-[24px] border border-white/15 bg-white/5 px-4 py-2 text-sm">
               <button type="button" onClick={month.previous} className="text-gray-500">
                 ◀
               </button>
-              <span>{month.displayLabel}</span>
+              <span className="font-semibold">{month.displayLabel}</span>
               <button type="button" onClick={month.next} className="text-gray-500">
                 ▶
               </button>
             </div>
             <Button
               type="button"
+              size="sm"
               variant={showPayForm ? "primary" : "secondary"}
               onClick={() => setShowPayForm((prev) => !prev)}
             >
@@ -255,10 +273,11 @@ export function SalaryClient({ initialSettings }: Props) {
           </div>
         </div>
         {salaryAlreadyPaid ? (
-          <div className="space-y-2">
-            <p className="text-sm text-green-600">Salary already recorded for this month.</p>
+          <div className="mt-4 space-y-2">
+            <p className="text-sm text-green-500">Salary already recorded for this month.</p>
             <Button
               type="button"
+              size="sm"
               variant="secondary"
               onClick={handleUndoSalary}
               disabled={removingSalary || submitting}
@@ -267,75 +286,75 @@ export function SalaryClient({ initialSettings }: Props) {
             </Button>
           </div>
         ) : (
-          <p className="text-sm text-gray-500">Remaining balance moves to savings automatically.</p>
+          <p className="mt-4 text-sm text-gray-500">Remaining balance moves to savings automatically.</p>
         )}
         {showPayForm && (
           <form onSubmit={handleSalaryPay} className="mt-4 space-y-4">
-            <div className="rounded-2xl bg-muted p-3 text-sm">
+            <div className="surface space-y-1 text-sm">
               <div className="flex justify-between">
-                <span>Planned amount</span>
-              <span>{formatCurrency(salaryAmount || 0, currency)}</span>
+                <span>Planned salary</span>
+                <span className="font-semibold">{formatCurrency(salaryAmount || 0, currency)}</span>
+              </div>
+              {automaticPlans.length > 0 && (
+                <div className="flex justify-between text-xs text-gray-500">
+                  <span>Selected savings</span>
+                  <span>{formatCurrency(selectedPlanTotal, currency)}</span>
+                </div>
+              )}
             </div>
-            {automaticPlans.length > 0 && (
-              <div className="mt-1 flex justify-between text-xs text-gray-600">
-                <span>Selected savings</span>
-                <span>{formatCurrency(selectedPlanTotal, currency)}</span>
-              </div>
-            )}
-          </div>
-          <div className="space-y-3">
-            <p className="text-sm font-semibold">Automatic savings</p>
-            {automaticPlans.length === 0 ? (
-              <p className="text-sm text-gray-500">
-                Set monthly transfer amounts on your savings categories to plan automatic
-                deductions.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {automaticPlans.map((plan) => {
-                  const goalInfo = plan.goal?.goalAmount && plan.goal.goalAmount > 0;
-                  const adjustedAmount =
-                    plan.goal && goalInfo && plan.plannedAmount !== (plan.category.autoTransferAmount ?? 0);
-                  return (
-                    <label
-                      key={plan.category._id}
-                      className="flex items-start gap-3 rounded-2xl border border-black/5 p-3"
-                    >
-                      <input
-                        type="checkbox"
-                        className="mt-1"
-                        checked={planSelections[plan.category._id] ?? true}
-                        onChange={(e) =>
-                          setPlanSelections((prev) => ({
-                            ...prev,
-                            [plan.category._id]: e.target.checked,
-                          }))
-                        }
-                      />
-                      <div className="flex-1 text-sm">
-                        <p className="font-semibold">{plan.category.name}</p>
-                        <p className="text-xs text-gray-500">
-                          Transfer {formatCurrency(plan.plannedAmount, currency)}
-                          {goalInfo && plan.goal
-                            ? ` • ${formatCurrency(plan.goal.remainingAmount, currency)} remaining`
-                            : ""}
-                        </p>
-                        {adjustedAmount && (
+            <div className="space-y-3">
+              <p className="text-sm font-semibold">Automatic savings</p>
+              {automaticPlans.length === 0 ? (
+                <p className="text-sm text-gray-500">
+                  Set monthly transfer amounts on your savings categories to plan automatic
+                  deductions.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {automaticPlans.map((plan) => {
+                    const goalInfo = plan.goal?.goalAmount && plan.goal.goalAmount > 0;
+                    const adjustedAmount =
+                      plan.goal && goalInfo && plan.plannedAmount !== (plan.category.autoTransferAmount ?? 0);
+                    return (
+                      <label
+                        key={plan.category._id}
+                        className="surface flex items-start gap-3 text-sm"
+                      >
+                        <input
+                          type="checkbox"
+                          className="mt-1"
+                          checked={planSelections[plan.category._id] ?? true}
+                          onChange={(e) =>
+                            setPlanSelections((prev) => ({
+                              ...prev,
+                              [plan.category._id]: e.target.checked,
+                            }))
+                          }
+                        />
+                        <div className="flex-1">
+                          <div className="flex justify-between">
+                            <p className="font-semibold">{plan.category.name}</p>
+                            <span>{formatCurrency(plan.plannedAmount, currency)}</span>
+                          </div>
                           <p className="text-xs text-gray-500">
-                            Adjusted to finish the goal this month.
+                            {goalInfo && plan.goal
+                              ? `${formatCurrency(plan.goal.remainingAmount, currency)} remaining`
+                              : "Auto transfer planned"}
                           </p>
-                        )}
-                      </div>
-                    </label>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-          {payMessage && <p className="text-sm text-gray-500">{payMessage}</p>}
-          <Button type="submit" disabled={salaryAlreadyPaid || submitting}>
-            {salaryAlreadyPaid ? "Already paid" : submitting ? "Recording..." : "Mark as paid"}
-          </Button>
+                          {adjustedAmount && (
+                            <p className="text-xs text-gray-500">Adjusted to finish the goal this month.</p>
+                          )}
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+            {payMessage && <p className="text-sm text-gray-500">{payMessage}</p>}
+            <Button type="submit" disabled={salaryAlreadyPaid || submitting}>
+              {salaryAlreadyPaid ? "Already paid" : submitting ? "Recording..." : "Mark as paid"}
+            </Button>
           </form>
         )}
       </section>

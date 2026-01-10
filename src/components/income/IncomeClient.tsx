@@ -197,24 +197,28 @@ export function IncomeClient() {
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
-          <div className="flex gap-3 text-sm">
-            <button
-              type="button"
-              className={`flex-1 rounded-2xl border px-3 py-2 ${
-                destination === "available" ? "border-primary text-primary" : "border-black/10"
-              }`}
-              onClick={() => setDestination("available")}
-            >
-              Available balance
-            </button>
-            <button
-              type="button"
-              className={`flex-1 rounded-2xl border px-3 py-2 ${
-                destination === "savings" ? "border-primary text-primary" : "border-black/10"
-              }`}
-              onClick={() => setDestination("savings")}
-            >
-              Savings
+        <div className="flex gap-3 text-sm">
+          <button
+            type="button"
+            className={`flex-1 rounded-2xl border px-3 py-2 transition ${
+              destination === "available"
+                ? "border-[hsl(var(--primary))] bg-[hsla(var(--primary),_0.15)] text-[hsl(var(--foreground))]"
+                : "border-white/20 text-gray-400"
+            }`}
+            onClick={() => setDestination("available")}
+          >
+            Available balance
+          </button>
+          <button
+            type="button"
+            className={`flex-1 rounded-2xl border px-3 py-2 transition ${
+              destination === "savings"
+                ? "border-[hsl(var(--primary))] bg-[hsla(var(--primary),_0.15)] text-[hsl(var(--foreground))]"
+                : "border-white/20 text-gray-400"
+            }`}
+            onClick={() => setDestination("savings")}
+          >
+            Savings
             </button>
           </div>
           {destination === "savings" && (
@@ -319,10 +323,10 @@ export function IncomeClient() {
                     <div className="flex gap-3 text-sm">
                       <button
                         type="button"
-                        className={`flex-1 rounded-2xl border px-3 py-2 ${
+                        className={`flex-1 rounded-2xl border px-3 py-2 transition ${
                           editingForm.destination === "available"
-                            ? "border-primary text-primary"
-                            : "border-black/10"
+                            ? "border-[hsl(var(--primary))] bg-[hsla(var(--primary),_0.15)] text-[hsl(var(--foreground))]"
+                            : "border-white/20 text-gray-400"
                         }`}
                         onClick={() =>
                           setEditingForm((prev) => ({ ...prev, destination: "available" }))
@@ -332,10 +336,10 @@ export function IncomeClient() {
                       </button>
                       <button
                         type="button"
-                        className={`flex-1 rounded-2xl border px-3 py-2 ${
+                        className={`flex-1 rounded-2xl border px-3 py-2 transition ${
                           editingForm.destination === "savings"
-                            ? "border-primary text-primary"
-                            : "border-black/10"
+                            ? "border-[hsl(var(--primary))] bg-[hsla(var(--primary),_0.15)] text-[hsl(var(--foreground))]"
+                            : "border-white/20 text-gray-400"
                         }`}
                         onClick={() =>
                           setEditingForm((prev) => ({

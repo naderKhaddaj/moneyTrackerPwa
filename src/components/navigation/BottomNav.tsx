@@ -12,6 +12,7 @@ import {
   FiCreditCard,
   FiShield,
   FiShoppingCart,
+  FiSettings,
 } from "react-icons/fi";
 
 const tabs = [
@@ -21,6 +22,7 @@ const tabs = [
   { href: "/expenses", label: "Expenses", icon: FiShoppingCart },
   { href: "/card", label: "Card", icon: FiCreditCard },
   { href: "/savings", label: "Savings", icon: FiShield },
+  { href: "/settings", label: "Settings", icon: FiSettings },
 ];
 
 export function BottomNav() {

@@ -5,16 +5,18 @@ import clsx from "clsx";
 
 const variants = {
   primary:
-    "bg-primary text-white font-semibold shadow-card hover:bg-emerald-600 transition-colors",
+    "bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))] font-semibold shadow-[0_10px_25px_rgba(14,165,233,0.25)] hover:bg-[hsl(var(--primary))]/90",
   secondary:
-    "bg-white text-primary border border-primary/30 hover:bg-primary/5",
-  ghost: "bg-transparent text-inherit",
-  danger: "bg-danger text-white hover:bg-red-600",
+    "border border-white/25 bg-white/10 text-[hsl(var(--foreground))] hover:bg-white/15",
+  ghost:
+    "text-[hsl(var(--foreground))] hover:bg-white/5",
+  danger:
+    "bg-[hsl(var(--danger))] text-white shadow-[0_12px_30px_rgba(220,38,38,0.25)] hover:bg-[hsl(var(--danger))]/90",
 };
 
 const sizes = {
-  md: "py-3 px-4 text-sm",
-  sm: "py-2 px-3 text-xs font-medium",
+  md: "px-4 py-2.5 text-sm",
+  sm: "px-3 py-1.5 text-xs",
 };
 
 type ButtonVariant = keyof typeof variants;
@@ -37,7 +39,7 @@ export function Button({
   return (
     <button
       className={clsx(
-        "rounded-2xl disabled:opacity-60 disabled:cursor-not-allowed",
+        "inline-flex items-center justify-center gap-1 rounded-xl transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
         sizes[size],
         variants[variant],
         fullWidth && "w-full",

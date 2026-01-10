@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import clsx from "clsx";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { FiSettings } from "react-icons/fi";
 
 const tabs = [
   { href: "/dashboard", label: "Dashboard" },
@@ -59,7 +60,16 @@ export function DesktopNav() {
               );
             })}
           </ul>
-          <ThemeToggle />
+          <div className="flex items-center gap-2">
+            <Link
+              href="/settings"
+              className="flex h-10 w-10 items-center justify-center rounded-2xl border border-black/10 text-gray-500"
+              aria-label="Settings"
+            >
+              <FiSettings />
+            </Link>
+            <ThemeToggle />
+          </div>
         </div>
       </div>
     </nav>

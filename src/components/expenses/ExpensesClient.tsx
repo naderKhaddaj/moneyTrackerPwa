@@ -51,6 +51,7 @@ export function ExpensesClient() {
   });
   const [editingSaving, setEditingSaving] = useState(false);
   const [transactionMessages, setTransactionMessages] = useState<Record<string, string | null>>({});
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const totals = useMemo(() => {
     return transactions.reduce(
@@ -228,6 +229,31 @@ export function ExpensesClient() {
     }
   }
 
+  async function handleExpenseDelete(transactionId: string) {
+    setDeletingId(transactionId);
+    setTransactionMessages((prev) => ({ ...prev, [transactionId]: null }));
+    try {
+      const response = await fetch(`/api/transactions/${transactionId}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.message || "Unable to delete expense");
+      }
+      if (editingId === transactionId) {
+        cancelEditing();
+      }
+      await refresh();
+    } catch (error) {
+      setTransactionMessages((prev) => ({
+        ...prev,
+        [transactionId]: error instanceof Error ? error.message : "Unable to delete expense",
+      }));
+    } finally {
+      setDeletingId((current) => (current === transactionId ? null : current));
+    }
+  }
+
   return (
     <div>
       <PageHeader title="Expenses" subtitle="Track categories and payment sources" />
@@ -270,8 +296,10 @@ export function ExpensesClient() {
           <div className="flex gap-3 text-sm">
             <button
               type="button"
-              className={`flex-1 rounded-2xl border px-3 py-2 ${
-                paymentSource === "available" ? "border-primary text-primary" : "border-black/10"
+              className={`flex-1 rounded-2xl border px-3 py-2 transition ${
+                paymentSource === "available"
+                  ? "border-[hsl(var(--primary))] bg-[hsla(var(--primary),_0.15)] text-[hsl(var(--foreground))]"
+                  : "border-white/20 text-gray-400"
               }`}
               onClick={() => setPaymentSource("available")}
             >
@@ -279,8 +307,10 @@ export function ExpensesClient() {
             </button>
             <button
               type="button"
-              className={`flex-1 rounded-2xl border px-3 py-2 ${
-                paymentSource === "savings" ? "border-primary text-primary" : "border-black/10"
+              className={`flex-1 rounded-2xl border px-3 py-2 transition ${
+                paymentSource === "savings"
+                  ? "border-[hsl(var(--primary))] bg-[hsla(var(--primary),_0.15)] text-[hsl(var(--foreground))]"
+                  : "border-white/20 text-gray-400"
               }`}
               onClick={() => setPaymentSource("savings")}
             >
@@ -443,10 +473,10 @@ export function ExpensesClient() {
                     <div className="flex gap-3 text-xs">
                       <button
                         type="button"
-                        className={`flex-1 rounded-2xl border px-3 py-2 ${
+                        className={`flex-1 rounded-2xl border px-3 py-2 transition ${
                           editingForm.paymentSource === "available"
-                            ? "border-primary text-primary"
-                            : "border-black/10"
+                            ? "border-[hsl(var(--primary))] bg-[hsla(var(--primary),_0.15)] text-[hsl(var(--foreground))]"
+                            : "border-white/20 text-gray-400"
                         }`}
                         onClick={() =>
                           setEditingForm((prev) => ({ ...prev, paymentSource: "available" }))
@@ -456,10 +486,10 @@ export function ExpensesClient() {
                       </button>
                       <button
                         type="button"
-                        className={`flex-1 rounded-2xl border px-3 py-2 ${
+                        className={`flex-1 rounded-2xl border px-3 py-2 transition ${
                           editingForm.paymentSource === "savings"
-                            ? "border-primary text-primary"
-                            : "border-black/10"
+                            ? "border-[hsl(var(--primary))] bg-[hsla(var(--primary),_0.15)] text-[hsl(var(--foreground))]"
+                            : "border-white/20 text-gray-400"
                         }`}
                         onClick={() =>
                           setEditingForm((prev) => ({
@@ -512,16 +542,32 @@ export function ExpensesClient() {
                       <Button type="button" variant="ghost" onClick={cancelEditing}>
                         Cancel
                       </Button>
+                      <Button
+                        type="button"
+                        variant="danger"
+                        onClick={() => handleExpenseDelete(txn._id)}
+                        disabled={deletingId === txn._id}
+                      >
+                        {deletingId === txn._id ? "Deleting..." : "Delete"}
+                      </Button>
                     </div>
                   </div>
                 ) : (
-                  <div className="mt-3 text-right">
+                  <div className="mt-3 flex justify-end gap-4 text-xs font-semibold">
                     <button
                       type="button"
-                      className="text-xs font-semibold text-primary hover:underline"
+                      className="text-primary hover:underline"
                       onClick={() => startEditing(txn)}
                     >
                       Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="text-red-500 hover:underline disabled:cursor-not-allowed disabled:opacity-50 disabled:no-underline"
+                      onClick={() => handleExpenseDelete(txn._id)}
+                      disabled={deletingId === txn._id}
+                    >
+                      {deletingId === txn._id ? "Deleting..." : "Delete"}
                     </button>
                   </div>
                 )}

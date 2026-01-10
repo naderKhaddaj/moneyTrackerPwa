@@ -65,6 +65,146 @@ function TrendBars({
   );
 }
 
+type DonutSegment = {
+  label: string;
+  value: number;
+  color: string;
+};
+
+function DonutChart({
+  segments,
+  currency,
+  totalLabel,
+}: {
+  segments: DonutSegment[];
+  currency: string;
+  totalLabel: string;
+}) {
+  const positiveSegments = segments.filter((segment) => segment.value > 0);
+  const total = positiveSegments.reduce((sum, segment) => sum + segment.value, 0);
+
+  if (!total) {
+    return <p className="text-sm text-gray-500">No data for this month.</p>;
+  }
+
+  const size = 180;
+  const strokeWidth = 24;
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  let offset = 0;
+
+  return (
+    <div className="flex flex-col items-center gap-4">
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img">
+        <g transform={`rotate(-90 ${size / 2} ${size / 2})`}>
+          {positiveSegments.map((segment) => {
+            const strokeDasharray = (segment.value / total) * circumference;
+            const circle = (
+              <circle
+                key={segment.label}
+                cx={size / 2}
+                cy={size / 2}
+                r={radius}
+                fill="transparent"
+                stroke={segment.color}
+                strokeWidth={strokeWidth}
+                strokeDasharray={`${strokeDasharray} ${circumference}`}
+                strokeDashoffset={-offset}
+                strokeLinecap="round"
+              />
+            );
+            offset += strokeDasharray;
+            return circle;
+          })}
+        </g>
+        <text
+          x="50%"
+          y="45%"
+          textAnchor="middle"
+          className="text-xs font-medium fill-gray-400"
+        >
+          {totalLabel}
+        </text>
+        <text
+          x="50%"
+          y="60%"
+          textAnchor="middle"
+          className="text-lg font-semibold fill-white"
+        >
+          {formatCurrency(total, currency)}
+        </text>
+      </svg>
+      <div className="flex flex-wrap justify-center gap-4 text-xs">
+        {positiveSegments.map((segment) => (
+          <div key={segment.label} className="flex items-center gap-2">
+            <span className="inline-flex h-3 w-3 rounded-full" style={{ backgroundColor: segment.color }} />
+            <span className="text-gray-400">{segment.label}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function MiniBarChart({
+  data,
+  currency,
+}: {
+  data: { label: string; value: number }[];
+  currency: string;
+}) {
+  if (!data.length) {
+    return <p className="text-sm text-gray-500">No data.</p>;
+  }
+
+  const max = data.reduce((highest, entry) => Math.max(highest, entry.value), 0) || 1;
+  const barWidth = 28;
+  const gap = 16;
+  const height = 140;
+  const width = data.length * barWidth + (data.length - 1) * gap;
+
+  return (
+    <div className="overflow-x-auto">
+      <svg width={width} height={height + 30} role="img">
+        {data.map((entry, index) => {
+          const barHeight = (entry.value / max) * height;
+          const x = index * (barWidth + gap);
+          const y = height - barHeight;
+          return (
+            <g key={entry.label} transform={`translate(${x}, 0)`}>
+              <rect
+                x={0}
+                y={y}
+                width={barWidth}
+                height={barHeight}
+                rx={10}
+                fill="url(#barGradient)"
+              />
+              <text x={barWidth / 2} y={height + 14} textAnchor="middle" className="text-[10px] fill-gray-400">
+                {entry.label}
+              </text>
+              <text
+                x={barWidth / 2}
+                y={y - 6}
+                textAnchor="middle"
+                className="text-[10px] font-semibold fill-gray-300"
+              >
+                {formatCurrency(entry.value, currency)}
+              </text>
+            </g>
+          );
+        })}
+        <defs>
+          <linearGradient id="barGradient" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#38bdf8" />
+            <stop offset="100%" stopColor="#2563eb" />
+          </linearGradient>
+        </defs>
+      </svg>
+    </div>
+  );
+}
+
 export function DashboardClient() {
   const month = useMonth();
   const { summary, loading } = useMonthSummary(month.monthKey);
@@ -77,6 +217,17 @@ export function DashboardClient() {
 
   const totalExpenses =
     (summary?.expensesFromAvailable || 0) + (summary?.expensesFromSavings || 0);
+
+  const donutSegments = [
+    { label: "Available", value: summary?.availableBalance || 0, color: "#34d399" },
+    { label: "Expenses", value: totalExpenses, color: "#fb7185" },
+    { label: "Savings", value: summary?.savingsDeposits || 0, color: "#60a5fa" },
+  ];
+
+  const categoryChartData = (summary?.spendingByCategory || []).slice(0, 6).map((item) => ({
+    label: item.name,
+    value: item.total,
+  }));
 
   const cards = useMemo(
     () => [
@@ -97,22 +248,29 @@ export function DashboardClient() {
       />
 
       <section className="card">
-        <div className="flex items-center justify-between">
-          <MonthSwitcher label={month.displayLabel} onPrev={month.previous} onNext={month.next} />
-          <div className="text-right text-sm">
-            <p className="text-gray-500">Available</p>
-            <p className="text-xl font-semibold">
-              {loading ? "..." : formatCurrency(summary?.availableBalance || 0, currency)}
-            </p>
-          </div>
-        </div>
-        <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-          {cards.map((card) => (
-            <div key={card.label} className="rounded-2xl bg-white/70 p-3 text-center">
-              <p className="text-gray-500">{card.label}</p>
-              <p className="text-lg font-semibold">{formatCurrency(card.value, currency)}</p>
+        <div className="flex flex-col gap-6 lg:flex-row">
+          <div className="flex-1">
+            <MonthSwitcher label={month.displayLabel} onPrev={month.previous} onNext={month.next} />
+            <div className="mt-6 rounded-2xl border border-black/5 p-4">
+              <DonutChart segments={donutSegments} currency={currency} totalLabel="Month inflow" />
             </div>
-          ))}
+          </div>
+          <div className="flex flex-1 flex-col gap-4">
+            <div className="rounded-2xl border border-black/5 p-4 text-sm">
+              <p className="text-[10px] uppercase tracking-[0.4em] text-gray-500">Available</p>
+              <p className="mt-2 text-3xl font-semibold">
+                {loading ? "..." : formatCurrency(summary?.availableBalance || 0, currency)}
+              </p>
+            </div>
+            <div className="grid gap-4 text-sm sm:grid-cols-2">
+              {cards.map((card) => (
+                <div key={card.label} className="rounded-2xl border border-black/5 p-4">
+                  <p className="text-[10px] uppercase tracking-[0.4em] text-gray-500">{card.label}</p>
+                  <p className="mt-3 text-2xl font-semibold">{formatCurrency(card.value, currency)}</p>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </section>
 
@@ -183,26 +341,11 @@ export function DashboardClient() {
 
       <section className="card mt-5">
         <p className="section-title">Spending by category</p>
-        <div className="space-y-3">
-          {summary?.spendingByCategory?.length ? (
-            summary.spendingByCategory.map((item) => (
-              <div key={item.categoryId}>
-                <div className="flex justify-between text-sm">
-                  <span>{item.name}</span>
-                  <span>{formatCurrency(item.total, currency)}</span>
-                </div>
-                <div className="mt-1 h-2 rounded-full bg-gray-100">
-                  <div
-                    className="h-2 rounded-full bg-primary"
-                    style={{ width: `${((item.total || 0) / (totalExpenses || 1)) * 100}%` }}
-                  />
-                </div>
-              </div>
-            ))
-          ) : (
-            <p className="text-sm text-gray-500">No expenses recorded for this month.</p>
-          )}
-        </div>
+        {categoryChartData.length ? (
+          <MiniBarChart data={categoryChartData} currency={currency} />
+        ) : (
+          <p className="text-sm text-gray-500">No expenses recorded for this month.</p>
+        )}
       </section>
 
       <section className="card mt-5">

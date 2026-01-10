@@ -15,9 +15,9 @@ export default async function AppLayout({
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen">
       <DesktopNav />
-      <div className="mx-auto flex min-h-screen flex-col md:max-w-5xl md:px-8">
+      <div className="mx-auto flex min-h-screen flex-col px-4 md:max-w-5xl md:px-8">
         <div className="flex-1 pb-24 md:pb-12">
           <main>{children}</main>
         </div>

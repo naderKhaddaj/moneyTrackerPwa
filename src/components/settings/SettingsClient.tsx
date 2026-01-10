@@ -11,7 +11,6 @@ import { useSalarySettings } from "@/hooks/useSalarySettings";
 import { useCategories } from "@/hooks/useCategories";
 import { Category } from "@/types";
 import { formatCurrency } from "@/utils/currency";
-import { FiSave, FiTrash2 } from "react-icons/fi";
 
 export function SettingsClient() {
   const { settings, refresh: refreshSalary } = useSalarySettings();
@@ -52,6 +51,10 @@ export function SettingsClient() {
   const [showAddSavingsCategory, setShowAddSavingsCategory] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutMessage, setLogoutMessage] = useState<string | null>(null);
+  const [showRestoreModal, setShowRestoreModal] = useState(false);
+  const [restoringData, setRestoringData] = useState(false);
+  const [restoreMessage, setRestoreMessage] = useState<string | null>(null);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
   const displayCurrency = settings?.currency || currency;
 
   useEffect(() => {
@@ -266,6 +269,26 @@ export function SettingsClient() {
     }
   }
 
+  async function handleDataRestore() {
+    setRestoringData(true);
+    setRestoreError(null);
+    try {
+      const response = await fetch("/api/data/restore", { method: "POST" });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.message || "Unable to restore data");
+      }
+      setRestoreMessage("All numeric data has been removed.");
+      setShowRestoreModal(false);
+      refreshSalary();
+      router.refresh();
+    } catch (error) {
+      setRestoreError(error instanceof Error ? error.message : "Unable to restore data");
+    } finally {
+      setRestoringData(false);
+    }
+  }
+
   const expenseRows = useMemo(
     () =>
       expenseCategories.map((category) => ({
@@ -308,10 +331,34 @@ export function SettingsClient() {
       </section>
 
       <section className="card mt-5">
-        <div className="flex items-center justify-between gap-2">
-          <p className="section-title mb-0">Expense categories</p>
+        <p className="section-title">Restore data</p>
+        <p className="text-sm text-gray-500">
+          Remove every transaction, salary record, and card entry. Categories and salary settings stay as they are.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
           <Button
             type="button"
+            variant="danger"
+            onClick={() => {
+              setRestoreError(null);
+              setShowRestoreModal(true);
+            }}
+          >
+            Restore data
+          </Button>
+        </div>
+        {restoreMessage && <p className="mt-2 text-sm text-gray-500">{restoreMessage}</p>}
+      </section>
+
+      <section className="card mt-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="section-title mb-0">Expense categories</p>
+            <p className="text-xs text-gray-500">Organize spending buckets and keep actions tidy.</p>
+          </div>
+          <Button
+            type="button"
+            size="sm"
             variant={showAddExpenseCategory ? "primary" : "secondary"}
             onClick={() => setShowAddExpenseCategory((prev) => !prev)}
           >
@@ -324,7 +371,7 @@ export function SettingsClient() {
               event.preventDefault();
               await handleAddCategory("expense");
             }}
-            className="mt-3 space-y-3"
+            className="surface mt-4 space-y-3"
           >
             <Input
               placeholder="Name"
@@ -338,228 +385,143 @@ export function SettingsClient() {
               value={expenseDescription}
               onChange={(e) => setExpenseDescription(e.target.value)}
             />
-            <Button type="submit">Add category</Button>
+            <div className="flex flex-wrap gap-3">
+              <Button type="submit" size="sm">
+                Save category
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setShowAddExpenseCategory(false);
+                  setExpenseName("");
+                  setExpenseDescription("");
+                }}
+              >
+                Cancel
+              </Button>
+            </div>
+            {expenseMessage && (
+              <p className="text-xs text-gray-500">{expenseMessage}</p>
+            )}
           </form>
         )}
-        {expenseMessage && showAddExpenseCategory && (
+        {!showAddExpenseCategory && expenseMessage && (
           <p className="mt-2 text-sm text-gray-500">{expenseMessage}</p>
         )}
-        <div className="mt-4 text-sm">
-          {expenseRows.length === 0 && (
-            <p className="text-sm text-gray-500">No expense categories yet. Add your first one above.</p>
-          )}
-          {expenseRows.length > 0 && (
-            <div className="hidden md:block">
-              <div className="overflow-hidden rounded-2xl border border-black/5">
-                <table className="w-full text-sm">
-                  <thead className="bg-muted text-xs uppercase tracking-wide text-gray-500">
-                    <tr>
-                      <th className="px-4 py-3 text-left">Name</th>
-                      <th className="px-4 py-3 text-left">Description</th>
-                      <th className="px-4 py-3 text-left">Reassign data</th>
-                      <th className="px-4 py-3 text-left">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {expenseRows.map((category) => {
-                      const draft = expenseDrafts[category._id] || { name: "", description: "" };
-                      return (
-                        <tr key={category._id} className="border-t border-black/5">
-                          <td className="px-4 py-3 align-top">
-                            <Input
-                              placeholder="Name"
-                              value={draft.name}
-                              onChange={(e) =>
-                                setExpenseDrafts((prev) => ({
-                                  ...prev,
-                                  [category._id]: { ...draft, name: e.target.value },
-                                }))
-                              }
-                            />
-                          </td>
-                          <td className="px-4 py-3 align-top">
-                            <Textarea
-                              rows={1}
-                              className="min-h-[44px]"
-                              placeholder="Description"
-                              value={draft.description}
-                              onChange={(e) =>
-                                setExpenseDrafts((prev) => ({
-                                  ...prev,
-                                  [category._id]: { ...draft, description: e.target.value },
-                                }))
-                              }
-                            />
-                          </td>
-                          <td className="px-4 py-3 align-top">
-                            {category.transferChoices.length ? (
-                              <Select
-                                value={transferTargets[category._id] || ""}
-                                onChange={(e) =>
-                                  setTransferTargets((prev) => ({
-                                    ...prev,
-                                    [category._id]: e.target.value,
-                                  }))
-                                }
-                              >
-                                {category.transferChoices.map((choice) => (
-                                  <option key={choice._id} value={choice._id}>
-                                    Move data to {choice.name}
-                                  </option>
-                                ))}
-                              </Select>
-                            ) : (
-                              <p className="text-xs text-gray-500">No other categories</p>
-                            )}
-                          </td>
-                          <td className="px-4 py-3 align-top">
-                            <div className="flex items-center gap-2">
-                              <Button
-                                type="button"
-                                variant="secondary"
-                                className="flex h-11 w-11 items-center justify-center px-0 py-0"
-                                onClick={() => handleCategorySave(category)}
-                                disabled={categorySaving[category._id]}
-                                title="Save"
-                              >
-                                <FiSave className="text-lg" />
-                                <span className="sr-only">Save category</span>
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="danger"
-                                className="flex h-11 w-11 items-center justify-center px-0 py-0"
-                                onClick={() => handleDelete(category)}
-                                title="Delete"
-                              >
-                                <FiTrash2 className="text-lg" />
-                                <span className="sr-only">Delete category</span>
-                              </Button>
-                            </div>
-                            {categoryMessages[category._id] && (
-                              <p className="mt-2 text-xs text-gray-500">{categoryMessages[category._id]}</p>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-          {expenseRows.length > 0 && (
-            <div className="space-y-3 md:hidden">
-              {expenseRows.map((category) => {
-                const draft = expenseDrafts[category._id] || { name: "", description: "" };
-                const open = mobileExpenseOpen[category._id];
-                return (
-                  <div key={category._id} className="rounded-2xl border border-black/5 p-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="font-semibold">{category.name}</p>
-                        {category.description && (
-                          <p className="text-xs text-gray-500">{category.description}</p>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        className="text-sm text-primary"
-                        onClick={() =>
-                          setMobileExpenseOpen((prev) => ({
+        {expenseRows.length === 0 ? (
+          <p className="mt-5 text-sm text-gray-500">No expense categories yet. Add your first one above.</p>
+        ) : (
+          <div className="mt-6 grid gap-4">
+            {expenseRows.map((category) => {
+              const draft = expenseDrafts[category._id] || { name: "", description: "" };
+              const open = mobileExpenseOpen[category._id];
+              return (
+                <div key={category._id} className="surface">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="text-base font-semibold">{category.name}</p>
+                      {category.description && (
+                        <p className="text-xs text-gray-500">{category.description}</p>
+                      )}
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() =>
+                        setMobileExpenseOpen((prev) => ({
+                          ...prev,
+                          [category._id]: !open,
+                        }))
+                      }
+                    >
+                      {open ? "Close" : "Edit"}
+                    </Button>
+                  </div>
+                  {open && (
+                    <div className="mt-4 space-y-3">
+                      <Input
+                        placeholder="Category name"
+                        value={draft.name}
+                        onChange={(e) =>
+                          setExpenseDrafts((prev) => ({
                             ...prev,
-                            [category._id]: !open,
+                            [category._id]: { ...draft, name: e.target.value },
                           }))
                         }
-                      >
-                        {open ? "Close" : "Edit"}
-                      </button>
-                    </div>
-                    {open && (
-                      <div className="mt-3 space-y-2">
-                        <Input
-                          placeholder="Category name"
-                          value={draft.name}
-                          onChange={(e) =>
-                            setExpenseDrafts((prev) => ({
-                              ...prev,
-                              [category._id]: { ...draft, name: e.target.value },
-                            }))
-                          }
-                        />
-                        <Textarea
-                          rows={1}
-                          className="min-h-[44px]"
-                          placeholder="Description"
-                          value={draft.description}
-                          onChange={(e) =>
-                            setExpenseDrafts((prev) => ({
-                              ...prev,
-                              [category._id]: { ...draft, description: e.target.value },
-                            }))
-                          }
-                        />
-                        {category.transferChoices.length > 0 && (
-                          <div>
-                            <p className="text-xs text-gray-500">Reassign data before deleting</p>
-                            <Select
-                              value={transferTargets[category._id] || ""}
-                              onChange={(e) =>
-                                setTransferTargets((prev) => ({
-                                  ...prev,
-                                  [category._id]: e.target.value,
-                                }))
-                              }
-                            >
-                              {category.transferChoices.map((choice) => (
-                                <option key={choice._id} value={choice._id}>
-                                  Move data to {choice.name}
-                                </option>
-                              ))}
-                            </Select>
-                          </div>
-                        )}
-                        <div className="flex items-center gap-2">
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            className="flex h-11 w-11 items-center justify-center px-0 py-0"
-                            onClick={() => handleCategorySave(category)}
-                            disabled={categorySaving[category._id]}
-                            title="Save"
+                      />
+                      <Textarea
+                        rows={2}
+                        placeholder="Description"
+                        value={draft.description}
+                        onChange={(e) =>
+                          setExpenseDrafts((prev) => ({
+                            ...prev,
+                            [category._id]: { ...draft, description: e.target.value },
+                          }))
+                        }
+                      />
+                      {category.transferChoices.length > 0 && (
+                        <div>
+                          <p className="text-xs text-gray-500">Choose a category before deleting</p>
+                          <Select
+                            value={transferTargets[category._id] || ""}
+                            onChange={(e) =>
+                              setTransferTargets((prev) => ({
+                                ...prev,
+                                [category._id]: e.target.value,
+                              }))
+                            }
                           >
-                            <FiSave className="text-lg" />
-                            <span className="sr-only">Save category</span>
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="danger"
-                            className="flex h-11 w-11 items-center justify-center px-0 py-0"
-                            onClick={() => handleDelete(category)}
-                            title="Delete"
-                          >
-                            <FiTrash2 className="text-lg" />
-                            <span className="sr-only">Delete category</span>
-                          </Button>
+                            {category.transferChoices.map((choice) => (
+                              <option key={choice._id} value={choice._id}>
+                                Move data to {choice.name}
+                              </option>
+                            ))}
+                          </Select>
                         </div>
-                        {categoryMessages[category._id] && (
-                          <p className="text-xs text-gray-500">{categoryMessages[category._id]}</p>
-                        )}
+                      )}
+                      <div className="flex flex-wrap gap-3">
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => handleCategorySave(category)}
+                          disabled={categorySaving[category._id]}
+                        >
+                          {categorySaving[category._id] ? "Saving…" : "Save changes"}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="danger"
+                          onClick={() => handleDelete(category)}
+                        >
+                          Delete
+                        </Button>
                       </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+                      {categoryMessages[category._id] && (
+                        <p className="text-xs text-gray-500">{categoryMessages[category._id]}</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       <section className="card mt-5">
-        <div className="flex items-center justify-between gap-2">
-          <p className="section-title mb-0">Savings categories</p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="section-title mb-0">Savings categories</p>
+            <p className="text-xs text-gray-500">Track goals and automatic transfers.</p>
+          </div>
           <Button
             type="button"
+            size="sm"
             variant={showAddSavingsCategory ? "primary" : "secondary"}
             onClick={() => setShowAddSavingsCategory((prev) => !prev)}
           >
@@ -572,7 +534,7 @@ export function SettingsClient() {
               event.preventDefault();
               await handleAddCategory("savings");
             }}
-            className="mt-3 space-y-3"
+            className="surface mt-4 space-y-3"
           >
             <Input
               placeholder="Name"
@@ -602,287 +564,203 @@ export function SettingsClient() {
               value={savingsAutoTransfer}
               onChange={(e) => setSavingsAutoTransfer(e.target.value)}
             />
-            <Button type="submit">Add category</Button>
+            <div className="flex flex-wrap gap-3">
+              <Button type="submit" size="sm">
+                Save category
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setShowAddSavingsCategory(false);
+                  setSavingsName("");
+                  setSavingsDescription("");
+                  setSavingsGoal("");
+                  setSavingsAutoTransfer("");
+                }}
+              >
+                Cancel
+              </Button>
+            </div>
+            {savingsMessage && (
+              <p className="text-xs text-gray-500">{savingsMessage}</p>
+            )}
           </form>
         )}
-        {savingsMessage && showAddSavingsCategory && (
+        {!showAddSavingsCategory && savingsMessage && (
           <p className="mt-2 text-sm text-gray-500">{savingsMessage}</p>
         )}
-        <div className="mt-4 text-sm">
-          {savingsRows.length === 0 && (
-            <p className="text-sm text-gray-500">No savings categories yet. Create one above.</p>
-          )}
-          {savingsRows.length > 0 && (
-            <div className="hidden md:block">
-              <div className="overflow-hidden rounded-2xl border border-black/5">
-                <table className="w-full text-sm">
-                  <thead className="bg-muted text-xs uppercase tracking-wide text-gray-500">
-                    <tr>
-                      <th className="px-4 py-3 text-left">Name</th>
-                      <th className="px-4 py-3 text-left">Description</th>
-                      <th className="px-4 py-3 text-left">Goal</th>
-                      <th className="px-4 py-3 text-left">Monthly transfer</th>
-                      <th className="px-4 py-3 text-left">Reassign data</th>
-                      <th className="px-4 py-3 text-left">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {savingsRows.map((category) => {
-                      const draft =
-                        savingsDrafts[category._id] ||
-                        ({ name: "", description: "", goalAmount: "", autoTransferAmount: "" } as const);
-                      return (
-                        <tr key={category._id} className="border-t border-black/5">
-                          <td className="px-4 py-3 align-top">
-                            <Input
-                              placeholder="Name"
-                              value={draft.name}
-                              onChange={(e) =>
-                                setSavingsDrafts((prev) => ({
-                                  ...prev,
-                                  [category._id]: { ...draft, name: e.target.value },
-                                }))
-                              }
-                            />
-                          </td>
-                          <td className="px-4 py-3 align-top">
-                            <Textarea
-                              rows={1}
-                              className="min-h-[44px]"
-                              placeholder="Description"
-                              value={draft.description}
-                              onChange={(e) =>
-                                setSavingsDrafts((prev) => ({
-                                  ...prev,
-                                  [category._id]: { ...draft, description: e.target.value },
-                                }))
-                              }
-                            />
-                          </td>
-                          <td className="px-4 py-3 align-top">
-                            <Input
-                              type="number"
-                              min={0}
-                              step="0.01"
-                              value={draft.goalAmount}
-                              onChange={(e) =>
-                                setSavingsDrafts((prev) => ({
-                                  ...prev,
-                                  [category._id]: { ...draft, goalAmount: e.target.value },
-                                }))
-                              }
-                            />
-                          </td>
-                          <td className="px-4 py-3 align-top">
-                            <Input
-                              type="number"
-                              min={0}
-                              step="0.01"
-                              value={draft.autoTransferAmount}
-                              onChange={(e) =>
-                                setSavingsDrafts((prev) => ({
-                                  ...prev,
-                                  [category._id]: { ...draft, autoTransferAmount: e.target.value },
-                                }))
-                              }
-                            />
-                          </td>
-                          <td className="px-4 py-3 align-top">
-                            {category.transferChoices.length ? (
-                              <Select
-                                value={transferTargets[category._id] || ""}
-                                onChange={(e) =>
-                                  setTransferTargets((prev) => ({
-                                    ...prev,
-                                    [category._id]: e.target.value,
-                                  }))
-                                }
-                              >
-                                {category.transferChoices.map((choice) => (
-                                  <option key={choice._id} value={choice._id}>
-                                    Move data to {choice.name}
-                                  </option>
-                                ))}
-                              </Select>
-                            ) : (
-                              <p className="text-xs text-gray-500">No other savings categories</p>
-                            )}
-                          </td>
-                          <td className="px-4 py-3 align-top">
-                            <div className="flex items-center gap-2">
-                              <Button
-                                type="button"
-                                variant="secondary"
-                                className="flex h-11 w-11 items-center justify-center px-0 py-0"
-                                onClick={() => handleCategorySave(category)}
-                                disabled={categorySaving[category._id]}
-                                title="Save"
-                              >
-                                <FiSave className="text-lg" />
-                                <span className="sr-only">Save category</span>
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="danger"
-                                className="flex h-11 w-11 items-center justify-center px-0 py-0"
-                                onClick={() => handleDelete(category)}
-                                title="Delete"
-                              >
-                                <FiTrash2 className="text-lg" />
-                                <span className="sr-only">Delete category</span>
-                              </Button>
-                            </div>
-                            {categoryMessages[category._id] && (
-                              <p className="mt-2 text-xs text-gray-500">{categoryMessages[category._id]}</p>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-          {savingsRows.length > 0 && (
-            <div className="space-y-3 md:hidden">
-              {savingsRows.map((category) => {
-                const draft =
-                  savingsDrafts[category._id] ||
-                  ({ name: "", description: "", goalAmount: "", autoTransferAmount: "" } as const);
-                const open = mobileSavingsOpen[category._id];
-                return (
-                  <div key={category._id} className="rounded-2xl border border-black/5 p-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="font-semibold">{category.name}</p>
-                        {(category.goalAmount || category.autoTransferAmount) && (
-                          <p className="text-xs text-gray-500">
-                            Goal {category.goalAmount ? formatCurrency(Number(category.goalAmount), displayCurrency) : "—"}
-                            {category.autoTransferAmount
-                              ? ` • Monthly ${formatCurrency(Number(category.autoTransferAmount), displayCurrency)}`
-                              : ""}
-                          </p>
-                        )}
+        {savingsRows.length === 0 ? (
+          <p className="mt-5 text-sm text-gray-500">No savings categories yet. Create one above.</p>
+        ) : (
+          <div className="mt-6 grid gap-4">
+            {savingsRows.map((category) => {
+              const draft =
+                savingsDrafts[category._id] ||
+                ({ name: "", description: "", goalAmount: "", autoTransferAmount: "" } as const);
+              const open = mobileSavingsOpen[category._id];
+              return (
+                <div key={category._id} className="surface">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="text-base font-semibold">{category.name}</p>
+                      {category.description && (
+                        <p className="text-xs text-gray-500">{category.description}</p>
+                      )}
+                      <div className="mt-1 flex flex-wrap gap-3 text-[11px] text-gray-500">
+                        <span>
+                          Goal: {category.goalAmount ? formatCurrency(category.goalAmount, displayCurrency) : "--"}
+                        </span>
+                        <span>
+                          Auto transfer: {category.autoTransferAmount ? formatCurrency(category.autoTransferAmount, displayCurrency) : "--"}
+                        </span>
                       </div>
-                      <button
-                        type="button"
-                        className="text-sm text-primary"
-                        onClick={() =>
-                          setMobileSavingsOpen((prev) => ({
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() =>
+                        setMobileSavingsOpen((prev) => ({
+                          ...prev,
+                          [category._id]: !open,
+                        }))
+                      }
+                    >
+                      {open ? "Close" : "Edit"}
+                    </Button>
+                  </div>
+                  {open && (
+                    <div className="mt-4 space-y-3">
+                      <Input
+                        placeholder="Category name"
+                        value={draft.name}
+                        onChange={(e) =>
+                          setSavingsDrafts((prev) => ({
                             ...prev,
-                            [category._id]: !open,
+                            [category._id]: { ...draft, name: e.target.value },
                           }))
                         }
-                      >
-                        {open ? "Close" : "Edit"}
-                      </button>
-                    </div>
-                    {open && (
-                      <div className="mt-3 space-y-2">
-                        <Input
-                          placeholder="Category name"
-                          value={draft.name}
-                          onChange={(e) =>
-                            setSavingsDrafts((prev) => ({
-                              ...prev,
-                              [category._id]: { ...draft, name: e.target.value },
-                            }))
-                          }
-                        />
-                        <Textarea
-                          rows={1}
-                          className="min-h-[44px]"
-                          placeholder="Description"
-                          value={draft.description}
-                          onChange={(e) =>
-                            setSavingsDrafts((prev) => ({
-                              ...prev,
-                              [category._id]: { ...draft, description: e.target.value },
-                            }))
-                          }
-                        />
-                        <Input
-                          type="number"
-                          min={0}
-                          step="0.01"
-                          placeholder="Goal amount"
-                          value={draft.goalAmount}
-                          onChange={(e) =>
-                            setSavingsDrafts((prev) => ({
-                              ...prev,
-                              [category._id]: { ...draft, goalAmount: e.target.value },
-                            }))
-                          }
-                        />
-                        <Input
-                          type="number"
-                          min={0}
-                          step="0.01"
-                          placeholder="Monthly salary transfer"
-                          value={draft.autoTransferAmount}
-                          onChange={(e) =>
-                            setSavingsDrafts((prev) => ({
-                              ...prev,
-                              [category._id]: { ...draft, autoTransferAmount: e.target.value },
-                            }))
-                          }
-                        />
-                        {category.transferChoices.length > 0 && (
-                          <div>
-                            <p className="text-xs text-gray-500">Choose where to move data before deleting</p>
-                            <Select
-                              value={transferTargets[category._id] || ""}
-                              onChange={(e) =>
-                                setTransferTargets((prev) => ({
-                                  ...prev,
-                                  [category._id]: e.target.value,
-                                }))
-                              }
-                            >
-                              {category.transferChoices.map((choice) => (
-                                <option key={choice._id} value={choice._id}>
-                                  Move data to {choice.name}
-                                </option>
-                              ))}
-                            </Select>
-                          </div>
-                        )}
-                        <div className="flex items-center gap-2">
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            className="flex h-11 w-11 items-center justify-center px-0 py-0"
-                            onClick={() => handleCategorySave(category)}
-                            disabled={categorySaving[category._id]}
-                            title="Save"
+                      />
+                      <Textarea
+                        rows={2}
+                        placeholder="Description"
+                        value={draft.description}
+                        onChange={(e) =>
+                          setSavingsDrafts((prev) => ({
+                            ...prev,
+                            [category._id]: { ...draft, description: e.target.value },
+                          }))
+                        }
+                      />
+                      <Input
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        placeholder="Goal amount"
+                        value={draft.goalAmount}
+                        onChange={(e) =>
+                          setSavingsDrafts((prev) => ({
+                            ...prev,
+                            [category._id]: { ...draft, goalAmount: e.target.value },
+                          }))
+                        }
+                      />
+                      <Input
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        placeholder="Monthly salary transfer"
+                        value={draft.autoTransferAmount}
+                        onChange={(e) =>
+                          setSavingsDrafts((prev) => ({
+                            ...prev,
+                            [category._id]: { ...draft, autoTransferAmount: e.target.value },
+                          }))
+                        }
+                      />
+                      {category.transferChoices.length > 0 && (
+                        <div>
+                          <p className="text-xs text-gray-500">Choose a category before deleting</p>
+                          <Select
+                            value={transferTargets[category._id] || ""}
+                            onChange={(e) =>
+                              setTransferTargets((prev) => ({
+                                ...prev,
+                                [category._id]: e.target.value,
+                              }))
+                            }
                           >
-                            <FiSave className="text-lg" />
-                            <span className="sr-only">Save category</span>
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="danger"
-                            className="flex h-11 w-11 items-center justify-center px-0 py-0"
-                            onClick={() => handleDelete(category)}
-                            title="Delete"
-                          >
-                            <FiTrash2 className="text-lg" />
-                            <span className="sr-only">Delete category</span>
-                          </Button>
+                            {category.transferChoices.map((choice) => (
+                              <option key={choice._id} value={choice._id}>
+                                Move data to {choice.name}
+                              </option>
+                            ))}
+                          </Select>
                         </div>
-                        {categoryMessages[category._id] && (
-                          <p className="text-xs text-gray-500">{categoryMessages[category._id]}</p>
-                        )}
+                      )}
+                      <div className="flex flex-wrap gap-3">
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => handleCategorySave(category)}
+                          disabled={categorySaving[category._id]}
+                        >
+                          {categorySaving[category._id] ? "Saving…" : "Save changes"}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="danger"
+                          onClick={() => handleDelete(category)}
+                        >
+                          Delete
+                        </Button>
                       </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+                      {categoryMessages[category._id] && (
+                        <p className="text-xs text-gray-500">{categoryMessages[category._id]}</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </section>
+
+      {showRestoreModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-md rounded-3xl bg-[hsl(var(--background))] p-6 shadow-2xl">
+            <p className="text-lg font-semibold">Confirm restore</p>
+            <p className="mt-2 text-sm text-gray-500">
+              This will permanently delete all salary records, incomes, expenses, savings transfers, and card activity.
+            </p>
+            <p className="mt-2 text-sm text-gray-500">
+              Categories, goals, currency, and other settings will not change.
+            </p>
+            {restoreError && <p className="mt-4 text-sm text-red-500">{restoreError}</p>}
+            <div className="mt-6 flex flex-wrap justify-end gap-3">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  if (!restoringData) {
+                    setShowRestoreModal(false);
+                  }
+                }}
+                disabled={restoringData}
+              >
+                Cancel
+              </Button>
+              <Button type="button" variant="danger" onClick={handleDataRestore} disabled={restoringData}>
+                {restoringData ? "Removing..." : "Delete data"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
