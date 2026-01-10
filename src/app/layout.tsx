@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { AppProviders } from "@/components/providers/AppProviders";
@@ -22,6 +22,13 @@ export const metadata: Metadata = {
     { rel: "icon", url: "/icons/icon-192.png" },
     { rel: "apple-touch-icon", url: "/icons/icon-192.png" },
   ],
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({

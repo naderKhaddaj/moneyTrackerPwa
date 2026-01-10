@@ -2,6 +2,7 @@ import { addDays, differenceInCalendarDays } from "date-fns";
 import { db } from "@/lib/firebase";
 import { omitUndefinedValues } from "@/lib/firestore-utils";
 import { formatCurrency } from "@/utils/currency";
+import { sendNotificationToUser } from "@/lib/push";
 import { CardRecurringFee, CardTopUpReminder, CardTransaction } from "@/types";
 
 const CARD_ACCOUNT_COLLECTION = "cardAccounts";
@@ -25,6 +26,8 @@ export type CardAccountRecord = {
   currency?: string;
   createdAt?: string;
   updatedAt?: string;
+  lastReminderHash?: string | null;
+  lastReminderSentAt?: string | null;
 };
 
 export type CardTransactionInput = {
@@ -82,6 +85,8 @@ export async function ensureCardAccount(userId: string, currency = "USD"): Promi
     currency: data.currency ?? currency,
     createdAt: data.createdAt,
     updatedAt: data.updatedAt,
+    lastReminderHash: data.lastReminderHash ?? null,
+    lastReminderSentAt: data.lastReminderSentAt ?? null,
   };
 }
 
@@ -276,6 +281,76 @@ function computeNextDueDate(currentDueDate: string, repeatIntervalDays?: number,
   return next.toISOString();
 }
 
+function reminderHash(reminder: CardTopUpReminder) {
+  const shortfallKey = Math.round(reminder.shortfall * 100);
+  return `${reminder.feeName}|${reminder.dueDate}|${shortfallKey}`;
+}
+
+async function markReminderAsSent(userId: string, hash: string) {
+  const accountRef = db.collection(CARD_ACCOUNT_COLLECTION).doc(userId);
+  const now = new Date().toISOString();
+  return db.runTransaction(async (tx) => {
+    const snapshot = await tx.get(accountRef);
+    const data = ((snapshot.data() as CardAccountRecord | undefined) ?? {}) as Partial<CardAccountRecord>;
+    if (data.lastReminderHash === hash) {
+      return false;
+    }
+    tx.set(
+      accountRef,
+      {
+        lastReminderHash: hash,
+        lastReminderSentAt: now,
+      },
+      { merge: true }
+    );
+    return true;
+  });
+}
+
+async function clearReminderHash(userId: string, hash: string) {
+  const accountRef = db.collection(CARD_ACCOUNT_COLLECTION).doc(userId);
+  await db.runTransaction(async (tx) => {
+    const snapshot = await tx.get(accountRef);
+    const data = snapshot.data() as CardAccountRecord | undefined;
+    if (!data || data.lastReminderHash !== hash) {
+      return;
+    }
+    tx.set(
+      accountRef,
+      {
+        lastReminderHash: null,
+        lastReminderSentAt: null,
+      },
+      { merge: true }
+    );
+  });
+}
+
+async function maybeSendReminderPush(userId: string, reminder: CardTopUpReminder) {
+  try {
+    const hash = reminderHash(reminder);
+    const shouldSend = await markReminderAsSent(userId, hash);
+    if (!shouldSend) {
+      return;
+    }
+    const result = await sendNotificationToUser(userId, {
+      title: `Card reminder: ${reminder.feeName}`,
+      body: reminder.message,
+      data: {
+        url: "/card",
+        type: "card-reminder",
+        feeName: reminder.feeName,
+        dueDate: reminder.dueDate,
+      },
+    });
+    if (!result.delivered) {
+      await clearReminderHash(userId, hash);
+    }
+  } catch (error) {
+    console.error("Card reminder push error", error);
+  }
+}
+
 export async function applyDueRecurringFees(userId: string, now = new Date()): Promise<AutoChargeResult> {
   const fees = await fetchRecurringFees(userId);
   const dueFees = fees.filter((fee) => fee.autoDeduct !== false && new Date(fee.nextDueDate).getTime() <= now.getTime());
@@ -399,6 +474,10 @@ export async function loadCardOverview(userId: string): Promise<CardOverview> {
     upcomingFees,
     currency
   );
+
+  if (reminder) {
+    await maybeSendReminderPush(userId, reminder);
+  }
 
   return {
     account: {

@@ -138,3 +138,21 @@ export const cardRecurringFeeUpdateSchema = z.object({
   autoDeduct: z.boolean().optional(),
   note: z.string().max(160).optional(),
 });
+
+const pushKeysSchema = z.object({
+  p256dh: z.string().min(1),
+  auth: z.string().min(1),
+});
+
+export const pushSubscriptionSchema = z.object({
+  subscription: z.object({
+    endpoint: z.string().url(),
+    keys: pushKeysSchema,
+  }),
+  userAgent: z.string().optional(),
+});
+
+export const pushTestSchema = z.object({
+  title: z.string().optional(),
+  body: z.string().optional(),
+});

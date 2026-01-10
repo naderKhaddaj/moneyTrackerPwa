@@ -38,6 +38,10 @@ export function CardClient({ initialData }: Props) {
   const [recurringLoading, setRecurringLoading] = useState(false);
   const [recurringMessage, setRecurringMessage] = useState<string | null>(null);
   const [activeFeeAction, setActiveFeeAction] = useState<string | null>(null);
+  const [showBufferForm, setShowBufferForm] = useState(false);
+  const [showFillForm, setShowFillForm] = useState(false);
+  const [showWithdrawForm, setShowWithdrawForm] = useState(false);
+  const [showRecurringForm, setShowRecurringForm] = useState(false);
 
   useEffect(() => {
     if (card?.account) {
@@ -231,23 +235,35 @@ export function CardClient({ initialData }: Props) {
         <div>
           <p className="text-sm font-medium text-gray-500">Current balance</p>
           <p className="mt-2 text-4xl font-semibold">{formatCurrency(card?.account.balance || 0, currency)}</p>
-          <p className="mt-2 text-sm text-gray-500">
-            Emergency buffer: {formatCurrency(card?.account.emergencyBuffer || 0, currency)}
-          </p>
-
-          <form onSubmit={handleBufferSubmit} className="mt-4 flex gap-3">
-            <Input
-              type="number"
-              min="0"
-              step="0.01"
-              value={bufferValue}
-              onChange={(event) => setBufferValue(event.target.value)}
-              aria-label="Emergency buffer amount"
-            />
-            <Button type="submit" disabled={savingBuffer}>
-              {savingBuffer ? "Saving…" : "Update buffer"}
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-gray-500">
+              Emergency buffer: {formatCurrency(card?.account.emergencyBuffer || 0, currency)}
+            </p>
+            <Button
+              type="button"
+              variant={showBufferForm ? "primary" : "secondary"}
+              size="sm"
+              onClick={() => setShowBufferForm((prev) => !prev)}
+            >
+              {showBufferForm ? "Hide form" : "Update buffer"}
             </Button>
-          </form>
+          </div>
+
+          {showBufferForm && (
+            <form onSubmit={handleBufferSubmit} className="mt-4 flex flex-col gap-3 sm:flex-row">
+              <Input
+                type="number"
+                min="0"
+                step="0.01"
+                value={bufferValue}
+                onChange={(event) => setBufferValue(event.target.value)}
+                aria-label="Emergency buffer amount"
+              />
+              <Button type="submit" disabled={savingBuffer}>
+                {savingBuffer ? "Saving…" : "Save emergency buffer"}
+              </Button>
+            </form>
+          )}
 
           <div className="mt-6">
             <p className="text-sm font-medium text-gray-500">Upcoming charges</p>
@@ -275,53 +291,77 @@ export function CardClient({ initialData }: Props) {
         </div>
 
         <div className="space-y-6">
-          <form className="rounded-3xl border border-black/5 p-4" onSubmit={(event) => handleTransfer(event, "fill")}>
-            <p className="text-sm font-semibold">Fill card</p>
-            <div className="mt-3 grid gap-3">
-              <Input
-                type="number"
-                min="0"
-                step="0.01"
-                value={fillAmount}
-                onChange={(event) => setFillAmount(event.target.value)}
-                placeholder="Amount"
-                required
-              />
-              <Textarea
-                value={fillNote}
-                onChange={(event) => setFillNote(event.target.value)}
-                placeholder="Note (optional)"
-                rows={2}
-              />
+          <div className="rounded-3xl border border-black/5 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-semibold">Fill card</p>
+              <Button
+                type="button"
+                variant={showFillForm ? "primary" : "secondary"}
+                size="sm"
+                onClick={() => setShowFillForm((prev) => !prev)}
+              >
+                {showFillForm ? "Hide form" : "Add funds"}
+              </Button>
             </div>
-            <Button type="submit" className="mt-3 w-full" disabled={transferLoading === "fill"}>
-              {transferLoading === "fill" ? "Submitting…" : "Add funds"}
-            </Button>
-          </form>
+            {showFillForm && (
+              <form className="mt-3 grid gap-3" onSubmit={(event) => handleTransfer(event, "fill")}>
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={fillAmount}
+                  onChange={(event) => setFillAmount(event.target.value)}
+                  placeholder="Amount"
+                  required
+                />
+                <Textarea
+                  value={fillNote}
+                  onChange={(event) => setFillNote(event.target.value)}
+                  placeholder="Note (optional)"
+                  rows={2}
+                />
+                <Button type="submit" className="mt-3 w-full" disabled={transferLoading === "fill"}>
+                  {transferLoading === "fill" ? "Submitting…" : "Save top-up"}
+                </Button>
+              </form>
+            )}
+          </div>
 
-          <form className="rounded-3xl border border-black/5 p-4" onSubmit={(event) => handleTransfer(event, "withdraw")}>
-            <p className="text-sm font-semibold">Withdraw from card</p>
-            <div className="mt-3 grid gap-3">
-              <Input
-                type="number"
-                min="0"
-                step="0.01"
-                value={withdrawAmount}
-                onChange={(event) => setWithdrawAmount(event.target.value)}
-                placeholder="Amount"
-                required
-              />
-              <Textarea
-                value={withdrawNote}
-                onChange={(event) => setWithdrawNote(event.target.value)}
-                placeholder="Note (optional)"
-                rows={2}
-              />
+          <div className="rounded-3xl border border-black/5 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-semibold">Withdraw from card</p>
+              <Button
+                type="button"
+                variant={showWithdrawForm ? "primary" : "secondary"}
+                size="sm"
+                onClick={() => setShowWithdrawForm((prev) => !prev)}
+              >
+                {showWithdrawForm ? "Hide form" : "Withdraw"}
+              </Button>
             </div>
-            <Button type="submit" className="mt-3 w-full" disabled={transferLoading === "withdraw"}>
-              {transferLoading === "withdraw" ? "Submitting…" : "Withdraw"}
-            </Button>
-          </form>
+            {showWithdrawForm && (
+              <form className="mt-3 grid gap-3" onSubmit={(event) => handleTransfer(event, "withdraw")}>
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={withdrawAmount}
+                  onChange={(event) => setWithdrawAmount(event.target.value)}
+                  placeholder="Amount"
+                  required
+                />
+                <Textarea
+                  value={withdrawNote}
+                  onChange={(event) => setWithdrawNote(event.target.value)}
+                  placeholder="Note (optional)"
+                  rows={2}
+                />
+                <Button type="submit" className="mt-3 w-full" disabled={transferLoading === "withdraw"}>
+                  {transferLoading === "withdraw" ? "Submitting…" : "Record withdrawal"}
+                </Button>
+              </form>
+            )}
+          </div>
         </div>
       </section>
 
@@ -357,6 +397,7 @@ export function CardClient({ initialData }: Props) {
                     <Button
                       type="button"
                       variant="secondary"
+                      size="sm"
                       disabled={activeFeeAction === fee._id}
                       onClick={() =>
                         handleFeeAction(
@@ -368,7 +409,13 @@ export function CardClient({ initialData }: Props) {
                     >
                       {activeFeeAction === fee._id ? "Saving…" : fee.autoDeduct ? "Disable auto" : "Enable auto"}
                     </Button>
-                    <Button type="button" variant="ghost" disabled={activeFeeAction === fee._id} onClick={() => handleDeleteFee(fee._id)}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={activeFeeAction === fee._id}
+                      onClick={() => handleDeleteFee(fee._id)}
+                    >
                       Remove
                     </Button>
                   </div>
@@ -378,72 +425,86 @@ export function CardClient({ initialData }: Props) {
           </div>
 
           <div>
-            <p className="text-lg font-semibold">Add recurring fee</p>
-            <form className="mt-4 space-y-3" onSubmit={handleRecurringSubmit}>
-              <Input
-                placeholder="Name"
-                value={recurringForm.name}
-                onChange={(event) => setRecurringForm((prev) => ({ ...prev, name: event.target.value }))}
-                required
-              />
-              <Input
-                type="number"
-                min="0"
-                step="0.01"
-                placeholder="Amount"
-                value={recurringForm.amount}
-                onChange={(event) => setRecurringForm((prev) => ({ ...prev, amount: event.target.value }))}
-                required
-              />
-              <label className="flex flex-col text-sm font-medium text-gray-600">
-                First due date
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-lg font-semibold">Add recurring fee</p>
+              <Button
+                type="button"
+                variant={showRecurringForm ? "primary" : "secondary"}
+                size="sm"
+                onClick={() => setShowRecurringForm((prev) => !prev)}
+              >
+                {showRecurringForm ? "Hide form" : "Add fee"}
+              </Button>
+            </div>
+            {showRecurringForm && (
+              <form className="mt-4 space-y-3" onSubmit={handleRecurringSubmit}>
                 <Input
-                  type="date"
-                  value={recurringForm.nextDueDate}
-                  onChange={(event) => setRecurringForm((prev) => ({ ...prev, nextDueDate: event.target.value }))}
+                  placeholder="Name"
+                  value={recurringForm.name}
+                  onChange={(event) => setRecurringForm((prev) => ({ ...prev, name: event.target.value }))}
                   required
                 />
-              </label>
-              <div className="grid gap-3 md:grid-cols-2">
-                <label className="text-sm text-gray-600">
-                  Repeat every (days)
-                  <Input
-                    type="number"
-                    min="1"
-                    value={recurringForm.repeatIntervalDays}
-                    onChange={(event) => setRecurringForm((prev) => ({ ...prev, repeatIntervalDays: event.target.value }))}
-                    required
-                  />
-                </label>
-                <label className="text-sm text-gray-600">
-                  Reminder lead days
-                  <Input
-                    type="number"
-                    min="0"
-                    value={recurringForm.leadDays}
-                    onChange={(event) => setRecurringForm((prev) => ({ ...prev, leadDays: event.target.value }))}
-                    required
-                  />
-                </label>
-              </div>
-              <label className="flex items-center gap-2 text-sm text-gray-600">
-                <input
-                  type="checkbox"
-                  checked={recurringForm.autoDeduct}
-                  onChange={(event) => setRecurringForm((prev) => ({ ...prev, autoDeduct: event.target.checked }))}
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="Amount"
+                  value={recurringForm.amount}
+                  onChange={(event) => setRecurringForm((prev) => ({ ...prev, amount: event.target.value }))}
+                  required
                 />
-                Enable automatic deduction
-              </label>
-              <Textarea
-                rows={2}
-                placeholder="Notes (optional)"
-                value={recurringForm.note}
-                onChange={(event) => setRecurringForm((prev) => ({ ...prev, note: event.target.value }))}
-              />
-              <Button type="submit" disabled={recurringLoading} fullWidth>
-                {recurringLoading ? "Saving…" : "Add recurring fee"}
-              </Button>
-            </form>
+                <label className="flex flex-col text-sm font-medium text-gray-600">
+                  First due date
+                  <Input
+                    type="date"
+                    value={recurringForm.nextDueDate}
+                    onChange={(event) => setRecurringForm((prev) => ({ ...prev, nextDueDate: event.target.value }))}
+                    required
+                  />
+                </label>
+                <div className="grid gap-3 md:grid-cols-2">
+                  <label className="text-sm text-gray-600">
+                    Repeat every (days)
+                    <Input
+                      type="number"
+                      min="1"
+                      value={recurringForm.repeatIntervalDays}
+                      onChange={(event) =>
+                        setRecurringForm((prev) => ({ ...prev, repeatIntervalDays: event.target.value }))
+                      }
+                      required
+                    />
+                  </label>
+                  <label className="text-sm text-gray-600">
+                    Reminder lead days
+                    <Input
+                      type="number"
+                      min="0"
+                      value={recurringForm.leadDays}
+                      onChange={(event) => setRecurringForm((prev) => ({ ...prev, leadDays: event.target.value }))}
+                      required
+                    />
+                  </label>
+                </div>
+                <label className="flex items-center gap-2 text-sm text-gray-600">
+                  <input
+                    type="checkbox"
+                    checked={recurringForm.autoDeduct}
+                    onChange={(event) => setRecurringForm((prev) => ({ ...prev, autoDeduct: event.target.checked }))}
+                  />
+                  Enable automatic deduction
+                </label>
+                <Textarea
+                  rows={2}
+                  placeholder="Notes (optional)"
+                  value={recurringForm.note}
+                  onChange={(event) => setRecurringForm((prev) => ({ ...prev, note: event.target.value }))}
+                />
+                <Button type="submit" disabled={recurringLoading} fullWidth>
+                  {recurringLoading ? "Saving…" : "Save recurring fee"}
+                </Button>
+              </form>
+            )}
           </div>
         </div>
       </section>

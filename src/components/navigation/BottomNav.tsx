@@ -41,33 +41,33 @@ export function BottomNav() {
   }, [router]);
 
   return (
-    <nav className="fixed bottom-4 left-1/2 z-40 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 rounded-3xl border border-black/5 bg-[hsl(var(--card))] px-2 py-2 shadow-[0_20px_60px_rgba(0,0,0,0.2)] sm:static sm:my-6 sm:px-4">
-      <ul className="flex items-center justify-between text-[11px] font-medium sm:text-xs">
+    <nav
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-black/5 bg-[hsl(var(--card))]/95 px-3 py-3 shadow-[0_-10px_30px_rgba(0,0,0,0.15)] backdrop-blur supports-[backdrop-filter]:bg-[hsl(var(--card))]/80"
+      style={{ paddingBottom: "calc(max(env(safe-area-inset-bottom), 8px))" }}
+    >
+      <div className="mx-auto flex max-w-xl items-center gap-2 overflow-x-auto text-[11px] font-medium sm:text-xs">
         {tabs.map((tab) => {
           const isActive = pathname.startsWith(tab.href);
           const Icon = tab.icon;
           return (
-            <li key={tab.href} className="flex-1 px-1">
-              <Link
-                href={tab.href}
-                className={clsx(
-                  "flex flex-col items-center justify-center gap-1 rounded-2xl px-2 py-2 transition-colors",
-                  isActive
-                    ? "bg-primary/10 text-primary"
-                    : "text-gray-500 hover:text-primary"
-                )}
-              >
-                <Icon className="text-lg" aria-hidden />
-                <span>{tab.label}</span>
-              </Link>
-            </li>
+            <Link
+              key={tab.href}
+              href={tab.href}
+              className={clsx(
+                "flex min-w-[80px] flex-none flex-col items-center justify-center gap-1 rounded-2xl px-3 py-2.5 transition-colors",
+                isActive ? "bg-primary/10 text-primary" : "text-gray-500 hover:text-primary"
+              )}
+            >
+              <Icon className="text-xl" aria-hidden />
+              <span>{tab.label}</span>
+            </Link>
           );
         })}
-        <li className="flex flex-1 flex-col items-center gap-1 px-1 py-2">
+        <div className="flex flex-none flex-col items-center gap-1 rounded-2xl border border-black/5 px-3 py-2.5">
           <ThemeToggle compact />
           <span className="text-[10px] text-gray-500">Theme</span>
-        </li>
-      </ul>
+        </div>
+      </div>
     </nav>
   );
 }

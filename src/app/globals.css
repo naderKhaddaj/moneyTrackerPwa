@@ -29,10 +29,15 @@
 
 body {
   @apply bg-[hsl(var(--background))] text-[hsl(var(--foreground))] min-h-screen font-sans transition-colors duration-300;
+  padding-top: 0;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: 0;
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 main {
   @apply w-full max-w-2xl px-4 pb-24 mx-auto;
+  padding-top: 1.5rem;
 }
 
 @media (min-width: 768px) {
